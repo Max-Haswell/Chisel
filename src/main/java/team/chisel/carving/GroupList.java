@@ -39,6 +39,8 @@ public class GroupList implements Set<ICarvingGroup> {
 
         @Override
         public int hashCode() {
+            // Deliberately ignores the metadata: two variations of the same block are considered equal when either
+            // their block meta or their item meta matches, so the hash must not depend on the meta either.
             return v.getBlock()
                 .hashCode();
         }
@@ -80,6 +82,28 @@ public class GroupList implements Set<ICarvingGroup> {
 
     private HashMap<String, ICarvingGroup> groups = Maps.newHashMap();
     private HashMap<VariationWrapper, ICarvingGroup> lookup = Maps.newHashMap();
+
+    /**
+     * Cache for {@link #getGroupByOre(String)}. {@code null} means "has to be rebuilt", which is what every
+     * structural change does. Building it up front turned every single group lookup into a linear scan over all
+     * groups, and that lookup happens on every chisel click, every sound and all over NEI.
+     */
+    private HashMap<String, ICarvingGroup> oreIndex = null;
+
+    private void invalidateOreIndex() {
+        oreIndex = null;
+    }
+
+    private void rebuildOreIndex() {
+        HashMap<String, ICarvingGroup> index = Maps.newHashMap();
+        for (ICarvingGroup group : groups.values()) {
+            String oreName = group.getOreName();
+            if (oreName != null && !index.containsKey(oreName)) {
+                index.put(oreName, group);
+            }
+        }
+        oreIndex = index;
+    }
 
     @Override
     public int size() {
@@ -130,6 +154,7 @@ public class GroupList implements Set<ICarvingGroup> {
             }
         }
         groups.put(key, group);
+        invalidateOreIndex();
         return true;
     }
 
@@ -147,6 +172,7 @@ public class GroupList implements Set<ICarvingGroup> {
             for (VariationWrapper v : toRemove) {
                 lookup.remove(v);
             }
+            invalidateOreIndex();
             return groups.remove(((ICarvingGroup) o).getName()) != null;
         }
         return false;
@@ -185,12 +211,24 @@ public class GroupList implements Set<ICarvingGroup> {
 
     @Override
     public boolean retainAll(Collection<?> c) {
-        throw new UnsupportedOperationException(); // not using it, not gonna bother
+        List<ICarvingGroup> toRemove = Lists.newArrayList();
+        for (ICarvingGroup group : groups.values()) {
+            if (!c.contains(group)) {
+                toRemove.add(group);
+            }
+        }
+        boolean ret = false;
+        for (ICarvingGroup group : toRemove) {
+            ret |= remove(group);
+        }
+        return ret;
     }
 
     @Override
     public void clear() {
         groups.clear();
+        lookup.clear();
+        invalidateOreIndex();
     }
 
     public ICarvingGroup getGroup(Block block, int metadata) {
@@ -204,6 +242,7 @@ public class GroupList implements Set<ICarvingGroup> {
         }
         g.addVariation(variation);
         lookup.put(new VariationWrapper(variation), g);
+        invalidateOreIndex();
     }
 
     public ICarvingGroup getGroupByName(String groupName) {
@@ -211,12 +250,20 @@ public class GroupList implements Set<ICarvingGroup> {
     }
 
     public ICarvingGroup getGroupByOre(String oreName) {
-        for (ICarvingGroup group : groups.values()) {
-            if (oreName.equals(group.getOreName())) {
-                return group;
-            }
+        if (oreName == null) {
+            return null;
         }
-        return null;
+
+        if (oreIndex == null) {
+            rebuildOreIndex();
+        }
+
+        return oreIndex.get(oreName);
+    }
+
+    /** Has to be called whenever a group changes its ore name, as that is not tracked by this class. */
+    void onGroupOreNameChanged() {
+        invalidateOreIndex();
     }
 
     public Collection<? extends String> getNames() {
@@ -230,20 +277,25 @@ public class GroupList implements Set<ICarvingGroup> {
             if (g == null) {
                 throw new IllegalArgumentException("No such group " + group);
             }
-            groups.remove(g.getName());
+            // Note: the group itself must stay in the registry, only the requested variation is removed from it.
+            // This used to drop the whole group, leaving its other variations orphaned in the lookup index.
         }
+
+        VariationWrapper key = new VariationWrapper(new VariationKey(block, metadata));
         List<VariationWrapper> toRemove = Lists.newArrayList();
         for (VariationWrapper v : lookup.keySet()) {
-            if ((g == null || lookup.get(v)
-                .getName()
-                .equals(g.getName())) && v.equals(new VariationWrapper(new VariationKey(block, metadata)))) {
-                lookup.get(v)
-                    .removeVariation(v.v);
+            ICarvingGroup owner = lookup.get(v);
+            if ((g == null || owner.getName()
+                .equals(g.getName())) && v.equals(key)) {
+                owner.removeVariation(v.v);
                 toRemove.add(v);
             }
         }
         for (VariationWrapper v : toRemove) {
             lookup.remove(v);
+        }
+        if (!toRemove.isEmpty()) {
+            invalidateOreIndex();
         }
         return toRemove.isEmpty() ? null : toRemove.get(0).v;
     }

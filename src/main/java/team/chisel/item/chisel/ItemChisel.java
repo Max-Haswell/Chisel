@@ -4,7 +4,6 @@ import java.util.List;
 import java.util.Locale;
 
 import net.minecraft.block.Block;
-import net.minecraft.client.resources.I18n;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.SharedMonsterAttributes;
 import net.minecraft.entity.ai.attributes.AttributeModifier;
@@ -13,6 +12,7 @@ import net.minecraft.init.Blocks;
 import net.minecraft.init.Items;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
+import net.minecraft.util.StatCollector;
 import net.minecraft.world.World;
 
 import com.cricketcraft.chisel.api.IChiselItem;
@@ -98,10 +98,12 @@ public class ItemChisel extends Item implements IChiselItem {
     @Override
     public void addInformation(ItemStack stack, EntityPlayer player, List list, boolean held) {
         String base = "item.chisel.chisel.desc.";
-        String gui = I18n.format(base + "gui");
-        String lc1 = I18n.format(base + "lc1");
-        String lc2 = I18n.format(base + "lc2");
-        String modes = I18n.format(base + "modes");
+        // StatCollector instead of the client only I18n class: this is a common class and must stay loadable on a
+        // dedicated server
+        String gui = StatCollector.translateToLocal(base + "gui");
+        String lc1 = StatCollector.translateToLocal(base + "lc1");
+        String lc2 = StatCollector.translateToLocal(base + "lc2");
+        String modes = StatCollector.translateToLocal(base + "modes");
         list.add(gui);
         if (type == ChiselType.DIAMOND || type == ChiselType.OBSIDIAN
             || type == ChiselType.NETHERSTAR
@@ -135,7 +137,7 @@ public class ItemChisel extends Item implements IChiselItem {
     @Override
     public boolean hitEntity(ItemStack stack, EntityLivingBase target, EntityLivingBase attacker) {
         stack.damageItem(1, attacker);
-        return super.hitEntity(stack, attacker, target);
+        return super.hitEntity(stack, target, attacker);
     }
 
     @Override

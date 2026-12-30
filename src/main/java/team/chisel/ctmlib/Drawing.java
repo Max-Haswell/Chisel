@@ -20,12 +20,30 @@ public class Drawing {
     }
 
     /**
+     * Gets the tint color to render the given block with. Honors {@link IColorAccess} when the world implements it,
+     * and falls back to {@link Block#colorMultiplier} otherwise.
+     *
+     * @param world The world the block is rendered in
+     * @param block The block being rendered
+     * @param x     X coordinate
+     * @param y     Y coordinate
+     * @param z     Z coordinate
+     * @return The color as RGB
+     */
+    public static int colorMultiplier(IBlockAccess world, Block block, int x, int y, int z) {
+        if (hasColorAccess(world)) {
+            return ((IColorAccess) world).colorMultiplier(block, x, y, z);
+        }
+        return block.colorMultiplier(world, x, y, z);
+    }
+
+    /**
      * Renders like {@link RenderBlocks#renderStandardBlock}, but tinted with the color of the renderer's
-     * {@link IColorAccess} world instead of {@link Block#colorMultiplier}. Only call it if
-     * {@link #hasColorAccess} is true for the renderer's world.
+     * {@link IColorAccess} world instead of {@link Block#colorMultiplier}. If the world does not implement
+     * {@link IColorAccess} the vanilla color is used, so callers can not get this wrong.
      */
     public static boolean renderStandardBlock(RenderBlocks renderer, Block block, int x, int y, int z) {
-        int l = ((IColorAccess) renderer.blockAccess).colorMultiplier(block, x, y, z);
+        int l = colorMultiplier(renderer.blockAccess, block, x, y, z);
         float f = (float) (l >> 16 & 255) / 255.0F;
         float f1 = (float) (l >> 8 & 255) / 255.0F;
         float f2 = (float) (l & 255) / 255.0F;

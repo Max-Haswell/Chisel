@@ -12,6 +12,7 @@ import io.netty.buffer.ByteBuf;
 import team.chisel.Chisel;
 import team.chisel.client.GeneralChiselClient;
 import team.chisel.item.chisel.ItemChisel;
+import team.chisel.network.PacketHandler;
 import team.chisel.network.message.base.MessageCoords;
 
 public class MessageChiselSound extends MessageCoords {
@@ -50,13 +51,26 @@ public class MessageChiselSound extends MessageCoords {
     public static class Handler implements IMessageHandler<MessageChiselSound, IMessage> {
 
         @Override
-        public IMessage onMessage(MessageChiselSound message, MessageContext ctx) {
-            String sound = ItemChisel.carving.getVariationSound(Block.getBlockById(message.block), message.meta);
-            GeneralChiselClient.spawnChiselEffect(message.x, message.y, message.z, sound);
-            if (message.breakChisel) {
-                EntityPlayer player = Chisel.proxy.getClientPlayer();
-                player.renderBrokenItemStack(player.getCurrentEquippedItem());
-            }
+        public IMessage onMessage(final MessageChiselSound message, MessageContext ctx) {
+            PacketHandler.scheduleClientTask(new Runnable() {
+
+                @Override
+                public void run() {
+                    // Spawning particles and sounds must happen on the client thread
+                    Block block = Block.getBlockById(message.block);
+                    String sound = block == null ? null
+                        : ItemChisel.carving.getVariationSound(block, message.meta);
+                    GeneralChiselClient.spawnChiselEffect(message.x, message.y, message.z, sound);
+
+                    if (message.breakChisel) {
+                        EntityPlayer player = Chisel.proxy.getClientPlayer();
+                        if (player != null) {
+                            player.renderBrokenItemStack(player.getCurrentEquippedItem());
+                        }
+                    }
+                }
+            });
+
             return null;
         }
     }

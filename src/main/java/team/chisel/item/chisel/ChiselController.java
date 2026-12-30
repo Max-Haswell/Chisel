@@ -1,7 +1,9 @@
 package team.chisel.item.chisel;
 
+import java.util.HashSet;
 import java.util.List;
 import java.util.Queue;
+import java.util.Set;
 
 import net.minecraft.block.Block;
 import net.minecraft.entity.player.EntityPlayer;
@@ -63,6 +65,10 @@ public final class ChiselController {
             .register(this);
     }
 
+    private static long variationKey(Block block, int metadata) {
+        return ((long) Block.getIdFromBlock(block) << 32) | (metadata & 0xFFFFFFFFL);
+    }
+
     @SubscribeEvent
     public void onInteract(PlayerInteractEvent event) {
         ItemStack held = event.entityPlayer.getCurrentEquippedItem();
@@ -98,21 +104,42 @@ public final class ChiselController {
 
             List<ICarvingVariation> list = group.getVariations();
 
-            main: for (ItemStack stack : OreDictionary.getOres(group.getOreName())) {
-                ICarvingVariation v = General.getVariation(stack);
-                for (ICarvingVariation check : list) {
-                    if (check.getBlock() == v.getBlock() && check.getBlockMeta() == v.getBlockMeta()) {
-                        continue main;
+            // Add everything the ore dictionary knows about that the group does not list yet. A set keeps this from
+            // being a quadratic scan (groups can hold dozens of variations) on every single click.
+            String oreName = group.getOreName();
+            if (oreName != null) {
+                Set<Long> known = new HashSet<Long>();
+                for (ICarvingVariation knownVariation : list) {
+                    known.add(variationKey(knownVariation.getBlock(), knownVariation.getBlockMeta()));
+                }
+
+                for (ItemStack stack : OreDictionary.getOres(oreName)) {
+                    if (stack == null || stack.getItem() == null) {
+                        continue;
+                    }
+
+                    Block oreBlock = Block.getBlockFromItem(stack.getItem());
+                    if (oreBlock == null) {
+                        continue;
+                    }
+
+                    ICarvingVariation v = General.getVariation(stack);
+                    if (v != null && known.add(variationKey(oreBlock, stack.getItemDamage()))) {
+                        list.add(v);
                     }
                 }
-                list.add(General.getVariation(stack));
             }
 
             ICarvingVariation[] variations = list.toArray(new ICarvingVariation[] {});
+            if (variations.length == 0) {
+                return;
+            }
 
             if (chisel.canChiselBlock(event.world, event.entityPlayer, x, y, z, block, metadata)) {
                 ItemStack target = General.getChiselTarget(held);
-                IChiselMode mode = General.getChiselMode(held);
+                // Defense in depth: a chisel that is not supposed to have modes must never apply an area mode,
+                // whatever ends up in its NBT
+                IChiselMode mode = chisel.hasModes(held) ? General.getChiselMode(held) : ChiselMode.SINGLE;
                 ForgeDirection sideHit = ForgeDirection.VALID_DIRECTIONS[event.face];
 
                 if (target != null) {

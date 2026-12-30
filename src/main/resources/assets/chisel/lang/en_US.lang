@@ -3078,7 +3078,6 @@ tile.chisel.calciteBlock.name=Calcite
 tile.chisel.flintBlock.name=Flint Block
 tile.chisel.sunstoneBlock.name=Sunstone
 tile.chisel.moonstoneBlock.name=Moonstone
-tile.chisel.sunstoneBlock.name=Sunstone
 tile.chisel.entwineBlock.name=Pearlescent Ender
 tile.chisel.oracleBlock.name=Psionic Stone
 tile.chisel.algalBlock.name=Algae Stone

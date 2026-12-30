@@ -109,6 +109,11 @@ public enum ChiselMode implements IChiselMode {
         }
 
         if (held != null && held.getItem() instanceof IChiselItem) {
+            // Respect the player's ability to edit blocks (adventure / spectator-like modes), AOE modes must not be a
+            // way around it
+            if (!player.capabilities.allowEdit) {
+                return;
+            }
             if (origBlock == v.getBlock()) {
                 world.setBlockMetadataWithNotify(x, y, z, v.getBlockMeta(), 3);
             } else {
@@ -135,5 +140,26 @@ public enum ChiselMode implements IChiselMode {
             return values[(((ChiselMode) currentMode).ordinal() + 1) % values.length];
         }
         return SINGLE;
+    }
+
+    /**
+     * Resolves a mode by its {@link #name() name} without throwing on unknown input.
+     *
+     * @param name The name of the mode, may be {@code null} or come from an untrusted source
+     * @return The matching mode, or {@code null} if there is none
+     */
+    public static ChiselMode fromName(String name) {
+        if (name == null) {
+            return null;
+        }
+
+        for (ChiselMode mode : values()) {
+            if (mode.name()
+                .equals(name)) {
+                return mode;
+            }
+        }
+
+        return null;
     }
 }

@@ -31,6 +31,13 @@ public class InventoryChiselSelection implements IInventory {
     }
 
     public void setCurrentScroll(int currentScroll) {
+        // The scroll offset can arrive over the network, so it has to be clamped before it is used as a list index
+        if (maxScroll > 0) {
+            currentScroll = Math.max(0, Math.min(currentScroll, maxScroll));
+        } else {
+            currentScroll = Math.max(0, currentScroll);
+        }
+
         if (this.currentScroll != currentScroll) {
             this.currentScroll = currentScroll;
             updateItems();
@@ -134,19 +141,27 @@ public class InventoryChiselSelection implements IInventory {
 
         if (Block.getBlockFromItem(item) == null) return;
 
+        if (chisel == null || chisel.getItem() == null) return;
+
         if (!((IChiselItem) chisel.getItem())
             .canChisel(container.playerInventory.player.worldObj, chisel, General.getVariation(chiseledItem))) return;
 
         List<ItemStack> list = container.carving.getItemsForChiseling(chiseledItem);
         maxScroll = list.size();
+
+        // The index has to advance on every iteration, otherwise a single variation without a registered block name
+        // keeps the loop spinning forever and freezes the game thread
         int activeVariations = 0;
-        while (activeVariations < normalSlots && activeVariations + currentScroll < list.size()) {
-            if (Block.blockRegistry.getNameForObject(
-                Block.getBlockFromItem(
-                    list.get(activeVariations + currentScroll)
-                        .getItem()))
-                != null) {
-                inventory[activeVariations] = list.get(activeVariations + currentScroll);
+        int index = Math.max(0, currentScroll);
+        while (activeVariations < normalSlots && index < list.size()) {
+            ItemStack stack = list.get(index++);
+            if (stack == null || stack.getItem() == null) {
+                continue;
+            }
+
+            Block block = Block.getBlockFromItem(stack.getItem());
+            if (block != null && Block.blockRegistry.getNameForObject(block) != null) {
+                inventory[activeVariations] = stack;
                 activeVariations++;
             }
         }

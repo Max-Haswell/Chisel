@@ -9,6 +9,7 @@ import cpw.mods.fml.common.network.simpleimpl.IMessageHandler;
 import cpw.mods.fml.common.network.simpleimpl.MessageContext;
 import io.netty.buffer.ByteBuf;
 import team.chisel.block.tileentity.TileEntityAutoChisel;
+import team.chisel.network.PacketHandler;
 import team.chisel.network.message.base.MessageCoords;
 
 public class MessageAutoChisel extends MessageCoords {
@@ -51,13 +52,23 @@ public class MessageAutoChisel extends MessageCoords {
     public static class Handler implements IMessageHandler<MessageAutoChisel, IMessage> {
 
         @Override
-        public IMessage onMessage(MessageAutoChisel message, MessageContext ctx) {
+        public IMessage onMessage(final MessageAutoChisel message, final MessageContext ctx) {
+            PacketHandler.scheduleClientTask(new Runnable() {
 
-            TileEntity te = message.getTileEntity(ctx);
-            if (te instanceof TileEntityAutoChisel) {
-                ((TileEntityAutoChisel) te)
-                    .doChiselAnim(message.base, message.chiseled, message.playSound, message.breakChisel);
-            }
+                @Override
+                public void run() {
+                    TileEntity te = message.getTileEntity(ctx);
+                    if (te instanceof TileEntityAutoChisel) {
+                        // The animation only needs a sane amount of items, never trust the packet
+                        ((TileEntityAutoChisel) te).doChiselAnim(
+                            message.base,
+                            Math.max(0, Math.min(message.chiseled, 64)),
+                            message.playSound,
+                            message.breakChisel);
+                    }
+                }
+            });
+
             return null;
         }
     }

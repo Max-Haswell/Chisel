@@ -69,6 +69,10 @@ public class Carving implements ICarvingRegistry {
     public List<ItemStack> getItemsForChiseling(ItemStack chiseledItem) {
         ArrayList<ItemStack> items = new ArrayList<>();
 
+        if (chiseledItem == null || chiseledItem.getItem() == null) {
+            return items;
+        }
+
         ICarvingGroup group = null;
 
         int[] oreIDs = OreDictionary.getOreIDs(chiseledItem);
@@ -85,29 +89,47 @@ public class Carving implements ICarvingRegistry {
 
         if (group == null) return items;
 
-        HashSet<String> mapping = new HashSet<>();
+        // Note: both sides of the de-duplication have to use the same id space. This used to mix block ids for
+        // variations and item ids for ore dictionary entries, which silently dropped valid results whenever a block
+        // id happened to be equal to an unrelated item id.
+        HashSet<Long> mapping = new HashSet<>();
 
         List<ICarvingVariation> variations = group.getVariations();
 
         for (ICarvingVariation v : variations) {
-            String key = Block.getIdFromBlock(v.getBlock()) + "|" + v.getItemMeta();
-            if (mapping.add(key)) items.add(new ItemStack(v.getBlock(), 1, v.getItemMeta()));
+            Item item = Item.getItemFromBlock(v.getBlock());
+            if (item != null && !mapping.add(stackKey(item, v.getItemMeta()))) {
+                continue;
+            }
+            items.add(new ItemStack(v.getBlock(), 1, v.getItemMeta()));
         }
 
         String oreName = group.getOreName();
         if (oreName != null) {
             ArrayList<ItemStack> ores = OreDictionary.getOres(oreName);
             for (ItemStack stack : ores) {
-                String key = Item.getIdFromItem(stack.getItem()) + "|" + stack.getItemDamage();
-                if (mapping.add(key)) items.add(stack);
+                if (stack == null || stack.getItem() == null) continue;
+                if (mapping.add(stackKey(stack.getItem(), stack.getItemDamage()))) {
+                    // The ore dictionary hands out its own instances, never leak them to callers that may mutate them
+                    items.add(stack.copy());
+                }
             }
         }
 
         return items;
     }
 
+    /** Builds a de-duplication key out of an item and its damage value. */
+    private static long stackKey(Item item, int damage) {
+        return ((long) Item.getIdFromItem(item) << 32) | (damage & 0xFFFFFFFFL);
+    }
+
     @Override
     public ICarvingGroup getGroup(Block block, int metadata) {
+        if (block == null) {
+            return null;
+        }
+
         int[] ids = OreDictionary.getOreIDs(new ItemStack(block, 1, metadata));
         if (ids.length > 0) {
             for (int id : ids) {
@@ -180,6 +202,7 @@ public class Carving implements ICarvingRegistry {
         ICarvingGroup group = groups.getGroupByName(name);
         if (group != null) {
             group.setOreName(oreName);
+            groups.onGroupOreNameChanged();
         } else {
             throw new NullPointerException("Cannot register ore name for group " + name + ", as it does not exist.");
         }

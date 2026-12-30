@@ -52,8 +52,8 @@ public class IMCHandler {
                     + "!! This is a bug in that mod !!\nSwallowing error and continuing...",
                 value,
                 type.name(),
-                message.getSender());
-            e.printStackTrace();
+                message.getSender(),
+                e);
         }
     }
 }

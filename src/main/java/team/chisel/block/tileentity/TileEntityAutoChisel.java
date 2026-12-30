@@ -1,5 +1,6 @@
 package team.chisel.block.tileentity;
 
+import java.util.Collections;
 import java.util.List;
 
 import net.minecraft.entity.player.EntityPlayer;
@@ -81,6 +82,12 @@ public class TileEntityAutoChisel extends TileEntity implements ISidedInventory 
 
     private ItemStack lastBase;
 
+    // Cache for the (rather expensive) carving lookups, refreshed once per second at most
+    private static final int QUERY_CACHE_TICKS = 20;
+    private ItemStack lastQueryStack;
+    private List<ItemStack> lastQueryResult = Collections.emptyList();
+    private long lastQueryTick = -1;
+
     @Override
     public boolean canUpdate() {
         return true;
@@ -130,7 +137,7 @@ public class TileEntityAutoChisel extends TileEntity implements ISidedInventory 
         ItemStack base = inventory[BASE], target = getTarget(), output = inventory[OUTPUT];
 
         if (!worldObj.isRemote && hasChisel() && base != null && target != null) {
-            if (canBeMadeFrom(base, target)) {
+            if (canBeMadeFrom(getChiselableResults(base), target)) {
                 if (progress >= (hasUpgrade(Upgrade.SPEED) ? FAST_SPEED : SLOW_SPEED)) {
 
                     // reset progress
@@ -195,16 +202,43 @@ public class TileEntityAutoChisel extends TileEntity implements ISidedInventory 
     private ItemStack getTarget() {
         if (inventory[BASE] != null && hasUpgrade(Upgrade.REVERSION)) {
             // if we have a reversion upgrade, use that for the target
-            List<ItemStack> possible = Carving.chisel.getItemsForChiseling(inventory[BASE]);
+            List<ItemStack> possible = getChiselableResults(inventory[BASE]);
             return possible.isEmpty() ? null : possible.get(0);
         } else {
             return inventory[TARGET];
         }
     }
 
+    /**
+     * Looks up everything the given stack can be chiseled into, using a short lived cache. This used to be computed
+     * twice on every single tick of every auto chisel, which is quite expensive (ore dictionary lookups and a lot of
+     * item stack allocation).
+     *
+     * @param stack The stack that is going to be chiseled
+     * @return All variations for the stack, never {@code null}
+     */
+    private List<ItemStack> getChiselableResults(ItemStack stack) {
+        if (stack == null) {
+            return Collections.emptyList();
+        }
+
+        long time = worldObj.getTotalWorldTime();
+        if (lastQueryTick >= 0 && time - lastQueryTick < QUERY_CACHE_TICKS
+            && lastQueryStack != null
+            && lastQueryStack.getItem() == stack.getItem()
+            && lastQueryStack.getItemDamage() == stack.getItemDamage()
+            && ItemStack.areItemStackTagsEqual(lastQueryStack, stack)) {
+            return lastQueryResult;
+        }
+
+        lastQueryResult = Carving.chisel.getItemsForChiseling(stack);
+        lastQueryStack = stack.copy();
+        lastQueryTick = time;
+        return lastQueryResult;
+    }
+
     // lets make sure the user isn't trying to make something from a block that doesn't have this as a valid target
-    private boolean canBeMadeFrom(ItemStack from, ItemStack to) {
-        List<ItemStack> results = Carving.chisel.getItemsForChiseling(from);
+    private boolean canBeMadeFrom(List<ItemStack> results, ItemStack to) {
         for (ItemStack s : results) {
             if (s.getItem() == to.getItem() && s.getItemDamage() == to.getItemDamage()) {
                 return true;
@@ -250,9 +284,12 @@ public class TileEntityAutoChisel extends TileEntity implements ISidedInventory 
                     breakChisel = true;
                 }
             }
-            PacketHandler.INSTANCE.sendToDimension(
+            PacketHandler.sendToNearby(
                 new MessageAutoChisel(this, chiseled, true, breakChisel),
-                worldObj.provider.dimensionId);
+                worldObj,
+                xCoord,
+                yCoord,
+                zCoord);
         } else {
             if (breakChisel) {
                 worldObj.playSound(
@@ -333,8 +370,7 @@ public class TileEntityAutoChisel extends TileEntity implements ISidedInventory 
     }
 
     private void slotChanged(int slot) {
-        PacketHandler.INSTANCE
-            .sendToDimension(new MessageSlotUpdate(this, slot, inventory[slot]), worldObj.provider.dimensionId);
+        PacketHandler.sendToNearby(new MessageSlotUpdate(this, slot, inventory[slot]), worldObj, xCoord, yCoord, zCoord);
         markDirty();
     }
 
@@ -443,17 +479,21 @@ public class TileEntityAutoChisel extends TileEntity implements ISidedInventory 
 
     public String getSlotTooltipUnloc(int slotNumber) {
         String base = "autochisel.slot.%s.tooltip";
-        String name = null;
         if (slotNumber < MIN_UPGRADE) {
+            String name;
             if (slotNumber == TARGET) {
                 name = "target";
             } else if (slotNumber == CHISEL) {
                 name = "chisel";
+            } else {
+                // Slots without a tooltip, do not translate a null key
+                return "";
             }
-            String unloc = name == null ? null : String.format(base, name);
-            return StatCollector.translateToLocal(unloc);
-        } else {
+            return StatCollector.translateToLocal(String.format(base, name));
+        } else if (slotNumber - MIN_UPGRADE < Upgrade.VALUES.length) {
             return Upgrade.VALUES[slotNumber - MIN_UPGRADE].getLocalizedName();
+        } else {
+            return "";
         }
     }
 

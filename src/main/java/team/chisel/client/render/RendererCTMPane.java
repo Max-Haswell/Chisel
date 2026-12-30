@@ -219,7 +219,7 @@ public class RendererCTMPane implements ISimpleBlockRenderingHandler {
         tessellator.setBrightness(block.getMixedBrightnessForBlock(world, x, y, z));
 
         float f = 1.0F;
-        int i1 = block.colorMultiplier(world, x, y, z);
+        int i1 = Drawing.colorMultiplier(world, block, x, y, z);
         float f1 = (i1 >> 16 & 255) / 255.0F;
         float f2 = (i1 >> 8 & 255) / 255.0F;
         float f3 = (i1 & 255) / 255.0F;

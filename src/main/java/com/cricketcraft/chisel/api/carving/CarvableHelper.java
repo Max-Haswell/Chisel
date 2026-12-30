@@ -15,6 +15,9 @@ import net.minecraft.util.IIcon;
 import net.minecraft.world.IBlockAccess;
 import net.minecraftforge.oredict.OreDictionary;
 
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
+
 import com.cricketcraft.chisel.api.ChiselAPIProps;
 import com.cricketcraft.chisel.api.FMPIMC;
 import com.cricketcraft.chisel.api.rendering.TextureType;
@@ -29,6 +32,11 @@ import team.chisel.compat.fmp.FMPCompat;
 import team.chisel.ctmlib.ISubmapManager;
 
 public class CarvableHelper {
+
+    private static final Logger logger = LogManager.getLogger("Chisel");
+
+    /** A block can not hold more than 16 variations, as its metadata only has 4 bits. */
+    public static final int MAX_VARIATIONS = 16;
 
     public static Class<? extends ItemBlock> itemCarvableClass = null;
 
@@ -95,7 +103,27 @@ public class CarvableHelper {
     public void addVariation(String description, int metadata, String texture, Block block, int blockMeta, String modid,
         ISubmapManager customManager, int order) {
 
-        if (infoList.size() >= 16) return;
+        if (metadata < 0 || metadata > MAX_VARIATIONS - 1) {
+            // This used to blow up later with an ArrayIndexOutOfBoundsException and no hint at what went wrong
+            logger.error(
+                "Cannot add variation \"{}\" with metadata {} to block {}: metadata has to be between 0 and {}",
+                description,
+                metadata,
+                getBlockName(),
+                MAX_VARIATIONS - 1);
+            return;
+        }
+
+        if (infoList.size() >= MAX_VARIATIONS) {
+            logger.warn(
+                "Skipping variation \"{}\" (metadata {}) for block {} with texture {}: a block cannot hold more than {} variations",
+                description,
+                metadata,
+                getBlockName(),
+                texture,
+                MAX_VARIATIONS);
+            return;
+        }
 
         IVariationInfo info = FMLCommonHandler.instance()
             .getSide()
@@ -104,6 +132,16 @@ public class CarvableHelper {
 
         infoList.add(info);
         infoMap[metadata] = info;
+    }
+
+    private String getBlockName() {
+        if (theBlock == null) {
+            return "unknown block";
+        }
+
+        String name = Block.blockRegistry.getNameForObject(theBlock);
+        return name == null ? theBlock.getClass()
+            .getSimpleName() : name;
     }
 
     private IVariationInfo getClientInfo(String modid, String texture, String description, int metadata, Block block,

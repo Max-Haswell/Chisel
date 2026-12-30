@@ -159,11 +159,18 @@ public class General {
         }
 
         String name = chisel.stackTagCompound.getString(MODE_KEY);
-        if (chisel.getItem() instanceof IAdvancedChisel) {
-            return ((IAdvancedChisel) chisel.getItem()).getMode(chisel, name);
+
+        IChiselMode mode = chisel.getItem() instanceof IAdvancedChisel
+            ? ((IAdvancedChisel) chisel.getItem()).getMode(chisel, name)
+            : ChiselMode.fromName(name);
+
+        if (mode == null) {
+            // Unknown mode in the NBT (corrupted data, other version, other mod) - fall back and repair the tag
+            mode = ChiselMode.SINGLE;
+            chisel.stackTagCompound.setString(MODE_KEY, mode.name());
         }
 
-        return Enum.valueOf(ChiselMode.class, chisel.stackTagCompound.getString(MODE_KEY));
+        return mode;
     }
 
     public static void setChiselMode(ItemStack chisel, IChiselMode mode) {

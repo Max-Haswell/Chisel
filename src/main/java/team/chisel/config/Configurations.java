@@ -110,7 +110,7 @@ public class Configurations {
                 "chiselStoneToCobbleBricks",
                 true,
                 "Chisel stone to cobblestone and bricks by left clicking.")
-            .getBoolean(false);
+            .getBoolean(true);
         chiselBackToVanillaLeaves = config.get(
             category,
             "chiselBackToVanillaLeaves",

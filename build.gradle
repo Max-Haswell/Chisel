@@ -3,3 +3,9 @@
 plugins {
     id 'com.gtnewhorizons.gtnhconvention'
 }
+
+// The image sources are only useful for contributors, they must not end up inside the built jar
+processResources {
+    exclude '**/*.psd'
+    exclude '**/*.pdn'
+}

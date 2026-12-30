@@ -106,9 +106,12 @@ public class ContainerAutoChisel extends Container {
                 && !ItemStack.areItemStacksEqual(stack, slot.getStack())) {
                 int chiseled = stack == null ? 0
                     : slot.getStack() == null ? stack.stackSize : stack.stackSize - slot.getStack().stackSize;
-                PacketHandler.INSTANCE.sendToDimension(
+                PacketHandler.sendToNearby(
                     new MessageAutoChisel(autoChisel, chiseled, false, false),
-                    player.worldObj.provider.dimensionId);
+                    player.worldObj,
+                    autoChisel.xCoord,
+                    autoChisel.yCoord,
+                    autoChisel.zCoord);
             }
 
             return ret;

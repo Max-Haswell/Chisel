@@ -56,8 +56,10 @@ public class TileEntityPresent extends TileEntity implements IInventory, IDouble
             cachedDir = dir;
             isParent = !present.isParent;
             markDirty();
-            PacketHandler.INSTANCE
-                .sendToDimension(new MessagePresentConnect(this, dir, true), worldObj.provider.dimensionId);
+            // Only the server owns this state, the client must never answer with a packet of its own
+            if (!worldObj.isRemote) {
+                PacketHandler.sendToNearby(new MessagePresentConnect(this, dir, true), worldObj, xCoord, yCoord, zCoord);
+            }
             return true;
         }
         return false;
@@ -86,9 +88,15 @@ public class TileEntityPresent extends TileEntity implements IInventory, IDouble
             this.connection.markDirty();
             this.connection = null;
             this.markDirty();
-            PacketHandler.INSTANCE.sendToDimension(
-                new MessagePresentConnect(this, ForgeDirection.UNKNOWN, false, preserveDir),
-                worldObj.provider.dimensionId);
+            // Same as above: the client only applies the state it receives, it never sends one
+            if (!worldObj.isRemote) {
+                PacketHandler.sendToNearby(
+                    new MessagePresentConnect(this, ForgeDirection.UNKNOWN, false, preserveDir),
+                    worldObj,
+                    xCoord,
+                    yCoord,
+                    zCoord);
+            }
         }
     }
 
