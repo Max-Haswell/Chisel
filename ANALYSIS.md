@@ -211,7 +211,7 @@ public ICarvingVariation removeVariation(Block block, int metadata, String group
 
 ## 6. Что исправлено (эта ветка)
 
-Все правки — в ветке `arena/60473b89-chisel`. Сборка локально не запускалась (см. раздел 8), поэтому правки
+Все правки — в ветке `arena/60473b89-chisel`. Сборка локально не запускалась (см. раздел 7), поэтому правки
 проверены статически: разбор AST всех изменённых файлов, сверка сигнатур используемых API с исходниками Forge/FML
 1.7.10, ручная вычитка диффа.
 
@@ -236,7 +236,7 @@ public ICarvingVariation removeVariation(Block block, int metadata, String group
 | `clear()` не чистил `lookup` | чистит оба индекса | там же |
 | `retainAll` бросал `UnsupportedOperationException` | реализован через `remove(...)` | там же |
 | `getGroupByOre` — линейный поиск по всем группам на каждый `getGroup` | ленивый `oreName → group` индекс с инвалидацией на любое структурное изменение и на `registerOre` | `GroupList`, `Carving` |
-| `getItemsForChiseling` смешивал block-id и item-id в одном ключе дедупликации | единый ключ `(itemId << 32) | damage`; ore-стеки копируются, а не отдаются наружу | `carving/Carving.java` |
+| `getItemsForChiseling` смешивал block-id и item-id в одном ключе дедупликации | единый ключ `(itemId << 32) \| damage`; ore-стеки копируются, а не отдаются наружу | `carving/Carving.java` |
 | цикл в `InventoryChiselSelection.updateItems` мог **зациклиться навсегда** (вариация без зарегистрированного имени блока) | индекс всегда инкрементируется | `InventoryChiselSelection` |
 | `IColorAccess` работал только в `RenderBlocksCTM`/`Column` | общий `Drawing.colorMultiplier(world, block, x, y, z)`, подключён в `RendererCTMPane` и `RendererRoadLine`; `Drawing.renderStandardBlock` больше не падает с `ClassCastException`, если его вызвали без `hasColorAccess` | `ctmlib/Drawing.java`, `RendererCTMPane`, `RendererRoadLine` |
 
