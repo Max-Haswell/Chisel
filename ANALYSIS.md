@@ -279,13 +279,16 @@ public ICarvingVariation removeVariation(Block block, int metadata, String group
 
 ## 7. Ограничения анализа
 
-- **Сборка не запускалась**: в песочнице нет доступа к `nexus.gtnewhorizons.com` и `mavenLocal`, где лежат `dev`-зависимости. Все выводы — по исходному коду; компиляционных ошибок/варнингов я не видел и не проверял.
+- **Сборка**: локально её запустить нельзя (в песочнице нет доступа к `nexus.gtnewhorizons.com` и `mavenLocal`, где лежат `dev`-зависимости), поэтому исходный аудит делался по коду. Итоговая компиляция подтверждена CI-прогоном релиза `v1` (см. ниже).
 - Поведение сторонних зависимостей проверено по исходникам Forge 1.7.10 / FML 1.7.10 там, где это было важно:
   - `Property.getBoolean(_default)` возвращает реальное значение из конфига, а fallback использует только при невалидном значении (`Property.java`, ветка 1.7.10) — поэтому «несовпадающие литералы» в `Configurations` не меняют поведение;
   - `SimpleNetworkWrapper.registerMessage` добавляет обработчик в netty-pipeline (`channel.pipeline().addAfter(...)`), т.е. обработчики выполняются в сетевом потоке; `sendToDimension` пишет в **SERVER**-канал — отсюда выводы про `TileEntityPresent`.
 - Клиентские рендереры (CTM, панели) анализировались статически: реальных замеров FPS/памяти не было.
-- Компиляция не выполнялась и для правок: проверено, что все изменённые файлы разбираются парсером Java (AST),
-  что используемые методы/конструкторы существуют в 1.7.10 (`NetworkRegistry.TargetPoint(int,double,double,double,double)`,
-  `ForgeDirection.getOrientation(int)`, `SimpleNetworkWrapper.sendToAllAround`, `TickEvent.ClientTickEvent` не `@SideOnly`
-  и т.д. — сверено с исходниками FML/Forge веток 1.7.10), и что в изменённых файлах нет отсутствующих импортов.
+- Компиляция правок **проверена CI**: релизный прогон `v1` (`Release tagged build` → `setupCIWorkspace` + `assemble`)
+  прошёл успешно, то есть код компилируется против реальных Forge/FML 1.7.10 и зависимостей GTNH.
+- До прогона CI правки проверялись статически: все изменённые файлы разбираются парсером Java (AST), нет
+  отсутствующих импортов, а используемые методы/конструкторы существуют в 1.7.10
+  (`NetworkRegistry.TargetPoint(int,double,double,double,double)`, `ForgeDirection.getOrientation(int)`,
+  `SimpleNetworkWrapper.sendToAllAround`, `TickEvent.ClientTickEvent` не `@SideOnly` и т.д. — сверено с исходниками
+  FML/Forge веток 1.7.10).
 - Дата коммита в репозитории (2026-12-28) и «сегодняшняя» дата совпадают по контексту; история в репозитории схлопнута в один коммит, поэтому оценить эволюцию кода и «свежесть» конкретных участков нельзя.
