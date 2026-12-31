@@ -179,6 +179,10 @@ public class General {
     }
 
     public static ICarvingVariation getVariation(ItemStack stack) {
+        if (stack == null || stack.getItem() == null) {
+            return null;
+        }
+
         ICarvingVariation v = Carving.chisel
             .getVariation(Block.getBlockFromItem(stack.getItem()), stack.getItemDamage());
         return v == null

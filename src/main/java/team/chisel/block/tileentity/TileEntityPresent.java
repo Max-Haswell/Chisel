@@ -186,7 +186,10 @@ public class TileEntityPresent extends TileEntity implements IInventory, IDouble
 
         this.rotation = tag.getInteger("rotation");
         if (tag.hasKey("conDir")) {
-            cachedDir = ForgeDirection.values()[tag.getInteger("conDir")];
+            // getOrientation never throws for an unknown value, unlike ForgeDirection.values()[i] on foreign or
+            // corrupted NBT. UNKNOWN means "not connected", which is what a null cachedDir represents.
+            ForgeDirection dir = ForgeDirection.getOrientation(tag.getInteger("conDir"));
+            cachedDir = dir == ForgeDirection.UNKNOWN ? null : dir;
         }
         autoSearch = true;
     }

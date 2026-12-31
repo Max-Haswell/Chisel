@@ -14,6 +14,7 @@ import team.chisel.block.BlockCarvableBeacon;
 import team.chisel.block.tileentity.TileEntityAutoChisel;
 import team.chisel.block.tileentity.TileEntityCarvableBeacon;
 import team.chisel.block.tileentity.TileEntityPresent;
+import team.chisel.client.GeneralChiselClient;
 import team.chisel.client.render.RenderChiselSnowman;
 import team.chisel.client.render.RendererCTM;
 import team.chisel.client.render.RendererCTMPane;
@@ -108,5 +109,12 @@ public class ClientProxy extends CommonProxy {
     @Override
     public World getClientWorld() {
         return Minecraft.getMinecraft().theWorld;
+    }
+
+    @Override
+    public void spawnBallOMossFX(World world, double x, double y, double z) {
+        for (int i = 0; i < 32; i++) {
+            GeneralChiselClient.spawnBallOMossFX(world, x, y, z);
+        }
     }
 }

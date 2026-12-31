@@ -121,16 +121,17 @@ public class BlockPresent extends Block implements ICarvable {
 
     @Override
     public AxisAlignedBB getSelectedBoundingBoxFromPool(World world, int x, int y, int z) {
-        if (world.getTileEntity(x, y, z) instanceof TileEntityPresent)
-            return getBoundingBox((TileEntityPresent) world.getTileEntity(x, y, z));
-        else return null;
+        // getBoundingBox(null) returns the default box, so a missing tile entity can never make this return null
+        return getBoundingBox(world.getTileEntity(x, y, z) instanceof TileEntityPresent
+            ? (TileEntityPresent) world.getTileEntity(x, y, z)
+            : null);
     }
 
     @Override
     public AxisAlignedBB getCollisionBoundingBoxFromPool(World world, int x, int y, int z) {
-        if (world.getTileEntity(x, y, z) instanceof TileEntityPresent)
-            return getBoundingBox((TileEntityPresent) world.getTileEntity(x, y, z));
-        else return null;
+        return getBoundingBox(world.getTileEntity(x, y, z) instanceof TileEntityPresent
+            ? (TileEntityPresent) world.getTileEntity(x, y, z)
+            : null);
     }
 
     public AxisAlignedBB getBoundingBox(TileEntityPresent me) {
@@ -165,8 +166,12 @@ public class BlockPresent extends Block implements ICarvable {
 
     @Override
     public void setBlockBoundsBasedOnState(IBlockAccess world, int x, int y, int z) {
-        TileEntityPresent te = (TileEntityPresent) world.getTileEntity(x, y, z);
-        if (!te.isConnected()) {
+        // Called by the renderer and by collision checks, which also happens for blocks whose tile entity is not
+        // there yet (chunk borders, /setblock, world generation). Never assume it exists.
+        TileEntityPresent te = (TileEntityPresent) (world.getTileEntity(x, y, z) instanceof TileEntityPresent
+            ? world.getTileEntity(x, y, z)
+            : null);
+        if (te == null || !te.isConnected()) {
             setBlockBounds(0.0625F, 0, 0.0625F, 0.9375F, 0.875F, 0.9365F);
         } else {
             ForgeDirection dir = te.getConnectionDir();

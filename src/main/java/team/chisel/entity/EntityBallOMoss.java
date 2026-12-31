@@ -8,7 +8,6 @@ import net.minecraft.util.MovingObjectPosition;
 import net.minecraft.world.World;
 
 import team.chisel.Chisel;
-import team.chisel.client.GeneralChiselClient;
 import team.chisel.init.ChiselBlocks;
 import team.chisel.utils.General;
 
@@ -28,6 +27,14 @@ public class EntityBallOMoss extends EntityThrowable {
 
     @Override
     protected void onImpact(MovingObjectPosition movingobjectposition) {
+        setDead();
+
+        // Entity hits report the position of the entity and a sideHit of -1; offsetting from that mosses the
+        // terrain around whatever was hit instead of the block that was actually struck
+        if (movingobjectposition.typeOfHit != MovingObjectPosition.MovingObjectType.BLOCK) {
+            return;
+        }
+
         int x = movingobjectposition.blockX;
         int y = movingobjectposition.blockY;
         int z = movingobjectposition.blockZ;
@@ -53,12 +60,12 @@ public class EntityBallOMoss extends EntityThrowable {
                 break;
         }
 
-        setDead();
-
         if (worldObj.isRemote) {
             worldObj.playSound(x, y, z, Chisel.MOD_ID + ":random.squash", 1.0f, 1.0f, false);
 
-            for (int i = 0; i < 32; i++) GeneralChiselClient.spawnBallOMossFX(worldObj, posX, posY, posZ);
+            // Through the proxy: this class is loaded on a dedicated server, where the client particle helper does
+            // not exist
+            Chisel.proxy.spawnBallOMossFX(worldObj, posX, posY, posZ);
 
             return;
         }

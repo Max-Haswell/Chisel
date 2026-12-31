@@ -445,7 +445,9 @@ public class TileEntityAutoChisel extends TileEntity implements ISidedInventory 
         if (slot == BASE && lastBase != null) {
             return lastBase.copy();
         } else if (slot == TARGET) {
-            return getTarget();
+            // A copy, like the other slots: the renderer must never get a reference to the live inventory stack
+            ItemStack target = getTarget();
+            return target == null ? null : target.copy();
         } else if (inventory[slot] == null) {
             return null;
         } else {

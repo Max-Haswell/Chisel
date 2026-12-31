@@ -25,6 +25,14 @@ public class EntitySmashingRock extends EntityThrowable {
 
     @Override
     protected void onImpact(MovingObjectPosition movingobjectposition) {
+        setDead();
+
+        // Entity hits report the position of the entity and a sideHit of -1; offsetting from that transforms the
+        // terrain around whatever was hit instead of the block that was actually struck
+        if (movingobjectposition.typeOfHit != MovingObjectPosition.MovingObjectType.BLOCK) {
+            return;
+        }
+
         int x = movingobjectposition.blockX;
         int y = movingobjectposition.blockY;
         int z = movingobjectposition.blockZ;
@@ -49,8 +57,6 @@ public class EntitySmashingRock extends EntityThrowable {
                 x++;
                 break;
         }
-
-        setDead();
 
         if (worldObj.isRemote) {
             worldObj.playSound(x, y, z, "chisel:squash", 1.0f, 1.0f, false);

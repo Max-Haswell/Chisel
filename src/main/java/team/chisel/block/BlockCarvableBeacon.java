@@ -84,7 +84,10 @@ public class BlockCarvableBeacon extends BlockBeacon implements ICarvable {
         super.onBlockPlacedBy(world, x, y, z, player, stack);
 
         if (stack.hasDisplayName()) {
-            ((TileEntityCarvableBeacon) world.getTileEntity(x, y, z)).func_145999_a(stack.getDisplayName());
+            TileEntity te = world.getTileEntity(x, y, z);
+            if (te instanceof TileEntityCarvableBeacon) {
+                ((TileEntityCarvableBeacon) te).func_145999_a(stack.getDisplayName());
+            }
         }
     }
 

@@ -13,7 +13,7 @@
 
 **Общая оценка.** Код зрелый и аккуратный для 1.7.10-мода: почти нет рефлексии (0 вызовов), почти нет «проглоченных» исключений (3), нет `printStackTrace`/`System.out` в рабочем коде, статического изменяемого состояния мало (7 полей), есть выделенный `api`-пакет с версией (`ChiselAPIProps.VERSION = 0.1.1`), современный тулинг (Gradle 9.4, Jabel, GTNH-конвенции, конфиг-кэш).
 
-**Статус:** проблемы ниже разобраны в разделе 4, а исправления, сделанные в этой ветке, — в разделе 6.
+**Статус:** проблемы ниже разобраны в разделе 4; что исправлено в релизе `v1` — раздел 6, что нашлось и исправлено во втором проходе (релиз `v2`) — раздел 8.
 
 **Главные проблемы (по убыванию важности):**
 
@@ -292,3 +292,54 @@ public ICarvingVariation removeVariation(Block block, int metadata, String group
   `SimpleNetworkWrapper.sendToAllAround`, `TickEvent.ClientTickEvent` не `@SideOnly` и т.д. — сверено с исходниками
   FML/Forge веток 1.7.10).
 - Дата коммита в репозитории (2026-12-28) и «сегодняшняя» дата совпадают по контексту; история в репозитории схлопнута в один коммит, поэтому оценить эволюцию кода и «свежесть» конкретных участков нельзя.
+
+---
+
+## 8. Второй проход (релиз v2)
+
+Отдельная проверка кода, который в первый проход не разбирался построчно: `block/`, `client/gui`, `entity/`,
+`item/`, `inventory`, `network/ChiselGuiHandler`, `world/GeneratorChisel`, прокси. Ниже — всё, что найдено, кроме
+пунктов, уже закрытых в первом проходе.
+
+### P1 — краши и порча данных
+
+| # | Где | Проблема | Как исправлено |
+|---|---|---|---|
+| 8.1 | `network/ChiselGuiHandler` | В `switch` у `case 1` не было `break`: если по координатам не автолезчик, управление проваливалось в `case 2`, и на слот-раскладку автолезчика открывался контейнер подарка. Плюс `case 0` вообще не проверял, что игрок держит резец — контейнер создавался с `chisel == null` | каждый `case` возвращает значение сам; для GUI 0 добавлена проверка `held.getItem() instanceof IChiselItem` (и на сервере, и на клиенте) |
+| 8.2 | `inventory/SlotChiselSelection` | `((IChiselItem) container.chisel.getItem())` — NPE при `chisel == null` и `ClassCastException`, если в руке не резец; `crafted` (предмет из входного слота) тоже мог быть `null` → NPE в `General.getVariation` | проверки `null` + `instanceof` перед вызовом `onChisel`/`damageItem` |
+| 8.3 | `block/tileentity/TileEntityPresent` | `ForgeDirection.values()[tag.getInteger("conDir")]` при чтении NBT: чужой/битый сейв с `conDir >= 7` валил загрузку чанка | `ForgeDirection.getOrientation(...)`, `UNKNOWN` трактуется как «не подключён» (`cachedDir = null`) |
+| 8.4 | `block/BlockPresent` | `setBlockBoundsBasedOnState` кастовал TE без проверки → NPE при отсутствии TE (граница чанка, `/setblock`, генерация); `getSelectedBoundingBoxFromPool`/`getCollisionBoundingBoxFromPool` возвращали `null` вместо бокса | TE читается с `instanceof`, при отсутствии берётся бокс по умолчанию |
+| 8.5 | `item/ItemUpgrade` | `icons[meta % VALUES.length]` и `VALUES[damage % length]` — отрицательный `Damage` в NBT (легален) даёт отрицательный индекс → AIOOBE при отрисовке иконки/тултипа; массив иконок был жёстко `new IIcon[4]` | `clampDamage(int)` с приведением к `[0, length)`, размер массива берётся из `Upgrade.VALUES.length` и пересоздаётся в `registerIcons` |
+| 8.6 | `client/render/RendererRoadLine` | `fullLineIcon[meta]`/`halfLineIcon[meta]` — массивы на 5 элементов, а метаданных блока 16: `/setblock` с meta ≥ 5 валил поток рендера | метаданные клампятся к длине массива |
+
+### P2 — логика
+
+| # | Где | Проблема | Как исправлено |
+|---|---|---|---|
+| 8.7 | `entity/EntityBallOMoss`, `entity/EntitySmashingRock` | не проверялся `typeOfHit`: при попадании в сущность `blockX/Y/Z` — это позиция сущности, а `sideHit == -1`, поэтому «мох»/«дробление» применялись к куче блоков вокруг моба, а не к блоку | `setDead()` + ранний выход, если попадание не по блоку |
+| 8.8 | `entity/EntityBallOMoss` | общий класс ссылался на клиентский `GeneralChiselClient` напрямую (работает только за счёт ленивой резолюции на сервере) | частицы вынесены в `CommonProxy#spawnBallOMossFX` (no-op) / `ClientProxy` (реализация); импорт клиентского класса из `entity` убран |
+| 8.9 | `block/tileentity/TileEntityAutoChisel` | `getItemForRendering(TARGET)` возвращал **живой** стек из инвентаря (остальные слоты — копии), т.е. рендерер держал ссылку на состояние склада | возвращается копия, как и для остальных слотов |
+| 8.10 | `item/chisel/ItemChisel` | `getIsRepairable` разыменовывал `repairMaterial.getItem()` без проверки — NPE при пустом материале ремонта | `null`-проверка |
+| 8.11 | `block/BlockCarvableBeacon` | каст `world.getTileEntity(...)` в `onBlockPlacedBy` без проверки → NPE | `instanceof`-проверка |
+| 8.12 | `utils/General` | `getVariation(null)` → NPE | `null`-проверка, возвращает `null` |
+
+### Проверено и признано корректным (ложные срабатывания)
+
+- `CarvableHelper.getIcon/getVariation`: индексация `infoMap` уже клампится к `[0, 15]`, `addVariation` валидирует
+  метаданные (первый проход).
+- `Configurations.configColors` — ровно 16 элементов (`ItemDye.field_150923_a.length`), индексируется метаданными.
+- `RenderAutoChisel`: порядок `glPushMatrix`/`glPushAttrib` и обратный pop — для независимых стеков это корректно;
+  `stackSize` правится только у копий.
+- `ItemBallOMoss`: декремент стака до проверки `isRemote` — это ванильный паттерн (снежок), клиент/сервер
+  предсказывают одинаково.
+- `ContainerAutoChisel.mergeItemStack`, `ContainerPresent.transferStackInSlot` — индексы в границах.
+
+### Что осталось неисправленным (и почему)
+
+| Пункт | Почему |
+|---|---|
+| `GeneratorChisel` генерирует мрамор/известняк во всех измерениях (нет проверки `dimensionId`) | Это геймплейное решение, а не дефект: в конфиге нет опции «в каких измерениях», и менять поведение мира без запроса нельзя |
+| `BlockSnakestone.onBlockPlacedBy` разыменовывает `entity` | В ванильном пути установки блоков `entity` всегда есть; через раздатчик этот колбэк не вызывается |
+| Обфусцированные имена (`func_147453_f`, `field_111210_e`) | Работают как есть; переименование в MCP-имена зависит от маппингов GTNH и не проверяется без сборки |
+
+Компиляция этого прохода подтверждена CI-прогоном релиза `v2`.

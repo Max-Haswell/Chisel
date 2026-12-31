@@ -77,6 +77,9 @@ public class ItemChisel extends Item implements IChiselItem {
 
     @Override
     public boolean getIsRepairable(ItemStack damagedItem, ItemStack repairMaterial) {
+        if (repairMaterial == null || repairMaterial.getItem() == null) {
+            return false;
+        }
         switch (type) {
             case DIAMOND:
                 return repairMaterial.getItem()

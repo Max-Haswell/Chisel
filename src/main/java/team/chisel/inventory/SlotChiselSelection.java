@@ -62,8 +62,15 @@ public class SlotChiselSelection extends Slot {
 
         selInventory.updateItems();
 
-        if (((IChiselItem) container.chisel.getItem())
-            .onChisel(player.worldObj, container.chisel, General.getVariation(crafted))) {
+        // Both can be null: the input slot may be empty (or have been emptied by another interaction) and the chisel
+        // may be gone if the container was opened by a client that does not actually hold one
+        if (crafted == null || container.chisel == null || container.chisel.getItem() == null) {
+            return;
+        }
+
+        if (container.chisel.getItem() instanceof IChiselItem
+            && ((IChiselItem) container.chisel.getItem())
+                .onChisel(player.worldObj, container.chisel, General.getVariation(crafted))) {
             container.chisel.damageItem(1, player);
             if (container.chisel.stackSize <= 0) {
                 player.setCurrentItemOrArmor(0, null);

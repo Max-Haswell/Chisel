@@ -27,4 +27,7 @@ public class CommonProxy {
     public World getClientWorld() {
         return null;
     }
+
+    /** Client side particle effect for the ball o' moss. A no-op on a dedicated server. */
+    public void spawnBallOMossFX(World world, double x, double y, double z) {}
 }

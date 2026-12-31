@@ -42,6 +42,11 @@ public class RendererRoadLine implements ISimpleBlockRenderingHandler {
         RenderBlocks renderer) {
         int meta = world.getBlockMetadata(x, y, z);
         BlockRoadLine block = (BlockRoadLine) b;
+        // Sixteen block metadata values, five line styles: a stray metadata (e.g. from /setblock or a buggy
+        // neighbour) must not crash the render thread with an ArrayIndexOutOfBoundsException
+        if (meta < 0 || meta >= block.fullLineIcon.length) {
+            meta = 0;
+        }
         Tessellator tessellator = Tessellator.instance;
 
         tessellator.setBrightness(block.getMixedBrightnessForBlock(world, x, y, z));
