@@ -4,12 +4,6 @@ plugins {
     id 'com.gtnewhorizons.gtnhconvention'
 }
 
-// The image sources are only useful for contributors, they must not end up inside the built jar
-processResources {
-    exclude '**/*.psd'
-    exclude '**/*.pdn'
-}
-
 // The internal version of the mod is "<release>.0.0": the release tagged v1 reports 1.0.0, v3 reports 3.0.0.
 // project.version itself must stay the tag, otherwise the artifacts stop being named Chisel-vN.jar.
 // Non-release builds (branch builds, dirty trees) keep the detailed version the plugin computed.
@@ -19,17 +13,21 @@ def internalModVersion = {
     matcher.matches() ? "${matcher.group(1)}.0.0" : raw
 }
 
-// Tags.VERSION, i.e. the version in the @Mod annotation, is read lazily from this extra property by the GTNH plugin,
-// and mcmod.info gets its version from the same map, so overriding both here is enough.
+// Tags.VERSION, i.e. the version in the @Mod annotation, is injected lazily from this extra property,
+// so overriding it here is what FML reports as the internal version.
 ext.modVersion = internalModVersion()
 
-def gtnhExtension = project.extensions.findByName('gtnhGradle')
-def toolchainModule = gtnhExtension == null ? null : gtnhExtension.extensions.findByName('toolchainModule')
-if (toolchainModule == null) {
-    logger.warn("Chisel: the GTNH toolchain module is missing, mcmod.info will keep the version from the git tag")
-} else {
-    toolchainModule.mcmodInfoProperties.put('modVersion', internalModVersion())
+// The image sources are only useful for contributors, they must not end up inside the built jar.
+// mcmod.info keeps a @MOD_VERSION@ placeholder for the same reason: the version cannot be a property of the GTNH
+// plugin there, as the plugin fills it from the git tag.
+processResources {
+    exclude '**/*.psd'
+    exclude '**/*.pdn'
+    filesMatching('mcmod.info') {
+        filter { String line -> line.replace('@MOD_VERSION@', internalModVersion()) }
+    }
 }
+
 logger.lifecycle("Chisel: git tag ${project.version}, internal mod version ${ext.modVersion}")
 
 // Fails the build instead of shipping a jar that still reports the git tag.
@@ -40,12 +38,20 @@ tasks.register('verifyInternalModVersion') {
     doLast {
         def expected = internalModVersion()
         def info = file("${buildDir}/resources/main/mcmod.info")
-        if (info.exists() && !info.getText('UTF-8').contains("\"version\": \"${expected}\"")) {
-            throw new GradleException("mcmod.info reports a version other than ${expected}: ${info}")
+        if (info.exists()) {
+            def found = (info.getText('UTF-8') =~ /"version"\s*:\s*"([^"]*)"/)
+            def reported = found.find() ? found.group(1) : '<none>'
+            if (reported != expected) {
+                throw new GradleException("mcmod.info reports ${reported} instead of ${expected} (${info})")
+            }
         }
         def tags = fileTree(buildDir) { include '**/team/chisel/Tags.java' }.files
-        if (!tags.isEmpty() && !tags.any { it.getText('UTF-8').contains("\"${expected}\"") }) {
-            throw new GradleException("Tags.java reports a version other than ${expected}: ${tags}")
+        tags.each { file ->
+            def found = (file.getText('UTF-8') =~ /VERSION\s*=\s*"([^"]*)"/)
+            def reported = found.find() ? found.group(1) : '<none>'
+            if (reported != expected) {
+                throw new GradleException("Tags.java reports ${reported} instead of ${expected} (${file})")
+            }
         }
     }
 }
