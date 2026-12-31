@@ -38,7 +38,8 @@ tasks.named('processResources') {
             return
         }
         def text = info.getText('UTF-8')
-        def pinned = text.replaceAll(/"version"\s*:\s*"[^"]*"/) { "\\"version\\": \\"${pinnedModVersion}\\"" }
+        def replacement = '"version": "' + pinnedModVersion + '"'
+        def pinned = text.replaceAll('"version"\\s*:\\s*"[^"]*"', replacement)
         if (pinned != text) {
             info.setText(pinned, 'UTF-8')
         }
