@@ -18,9 +18,6 @@ Rendering rules (fixed, the same for every release - see RELEASING.md):
     3. Убедитесь, что в `mods/` лежит только один файл мода: `-api`, `-dev`, `-dev-preshadow` и `-sources` — это
        вспомогательные артефакты для разработки, а не для игры.
 
-    * * *
-
-    Полный список коммитов: [v1...v2](https://github.com/OWNER/REPO/compare/v1...v2)
 
 Usage:
 
@@ -47,6 +44,7 @@ INSTALL_TITLE = "### Установка"
 TABLE_HEADER = "| # | Описание изменений | Коммит |"
 TABLE_SEPARATOR = "| --- | --- | --- |"
 RULE = "---"
+# Removed on request: releases no longer end with a "Полный список коммитов" compare link
 FOOTER_PREFIX = "Полный список коммитов:"
 
 INSTALL_STEPS = [
@@ -135,16 +133,11 @@ def build_rows(commits, repo):
     return rows
 
 
-def render(tag, previous, repo, rows, jar_prefix):
+def render(tag, repo, rows, jar_prefix):
     out = [CHANGES_TITLE, "", TABLE_HEADER, TABLE_SEPARATOR]
     out.extend(rows or ["| 1 | Только изменения сборки и документации | - |"])
     out.extend(["", RULE, "", INSTALL_TITLE, ""])
     out.append("\n".join(INSTALL_STEPS).format(jar="%s-%s.jar" % (jar_prefix, tag)))
-    if previous:
-        out.extend(["", "* * *", ""])
-        out.append(
-            "%s [%s...%s](https://github.com/%s/compare/%s...%s)" % (FOOTER_PREFIX, previous, tag, repo, previous, tag)
-        )
     return "\n".join(out).rstrip() + "\n"
 
 
@@ -212,10 +205,9 @@ def check(path, tag, jar_prefix):
     if jar and jar.lower() not in body.lower():
         problems.append("в разделе установки не упомянут артефакт %r" % jar)
 
-    footers = [line for line in lines[index:] if line.startswith(FOOTER_PREFIX)]
-    for footer in footers:
-        if not FOOTER_RE.match(footer):
-            problems.append("футер не по формату: %r" % footer)
+    for line in lines[index:]:
+        if line.startswith(FOOTER_PREFIX):
+            problems.append("футер со ссылкой на сравнение тегов больше не печатается, уберите %r" % line)
 
     return problems
 
@@ -260,7 +252,7 @@ def main():
         commits = filter_commits(commits)
 
     repo = args.repo or detect_repo()
-    sys.stdout.write(render(tag, previous, repo, build_rows(commits, repo), args.jar_prefix))
+    sys.stdout.write(render(tag, repo, build_rows(commits, repo), args.jar_prefix))
     return 0
 
 
