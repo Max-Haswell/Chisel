@@ -3,7 +3,7 @@
   "modid": "${modId}",
   "name": "${modName}",
   "description": "A mod that adds in many fancy blocks for decoration, which are crafted utilising the Chisel.",
-  "version": "@MOD_VERSION@",
+  "version": "${modVersion}",
   "mcversion": "${minecraftVersion}",
   "url": "http://www.minecraftforum.net/forums/thread/1294901",
   "updateUrl": "",

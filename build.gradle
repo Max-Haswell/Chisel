@@ -17,14 +17,25 @@ def internalModVersion = {
 // so overriding it here is what FML reports as the internal version.
 ext.modVersion = internalModVersion()
 
-// The image sources are only useful for contributors, they must not end up inside the built jar.
-// mcmod.info keeps a @MOD_VERSION@ placeholder for the same reason: the version cannot be a property of the GTNH
-// plugin there, as the plugin fills it from the git tag.
+// The image sources are only useful for contributors, they must not end up inside the built jar
 processResources {
     exclude '**/*.psd'
     exclude '**/*.pdn'
-    filesMatching('mcmod.info') {
-        filter { String line -> line.replace('@MOD_VERSION@', internalModVersion()) }
+}
+
+// mcmod.info is expanded by the GTNH plugin with project.version, i.e. with the git tag, so the version is
+// rewritten once the resources are in place.
+tasks.named('processResources') {
+    doLast {
+        def info = file("${buildDir}/resources/main/mcmod.info")
+        if (!info.exists()) {
+            return
+        }
+        def text = info.getText('UTF-8')
+        def pinned = text.replaceAll(/"version"\s*:\s*"[^"]*"/) { "\"version\": \"${internalModVersion()}\"" }
+        if (pinned != text) {
+            info.setText(pinned, 'UTF-8')
+        }
     }
 }
 
