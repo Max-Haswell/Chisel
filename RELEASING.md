@@ -1,67 +1,100 @@
-# Releasing Chisel (this fork)
+# Релизы Chisel (этот форк)
 
-Every release is produced by GitHub Actions from a **tag**. There is no manual build/upload step.
+Каждый релиз собирается GitHub Actions по **тегу**, руками ничего собирать и заливать не нужно.
 
-## How the version is determined
+## Как определяется версия
 
-The mod version is taken from the git tag, so the tag name *is* the released version
-(`v1` → release `v1`, `@Mod(version = "v1")`, jar `Chisel-<version>.jar`).
+Версия мода берётся из git-тега, то есть имя тега и есть версия релиза
+(`v1` → релиз `Chisel - v1`, `@Mod(version = "v1")`, артефакт `chisel-v1.jar`).
 
-Suffixes are meaningful for the release workflow:
+Суффиксы влияют на публикацию:
 
-| Tag | Result |
+| Тег | Результат |
 |---|---|
-| `v1`, `v1.1` | full release, also published to Modrinth/CurseForge if their tokens are configured |
-| `v1-snapshot` | marked as GitHub **pre-release**, Modrinth/CurseForge publishing is skipped |
-| `v1-pre` | plain release, but Modrinth/CurseForge publishing is skipped |
+| `v1`, `v1.1` | полный релиз, плюс публикация в Modrinth/CurseForge, если заведены их токены |
+| `v1-snapshot` | GitHub **pre-release**, публикация в Modrinth/CurseForge пропускается |
+| `v1-pre` | обычный релиз, но публикация в Modrinth/CurseForge пропускается |
 
-## Cutting a release
+## Порядок выпуска
 
 ```bash
-# 1. all work is committed and pushed to the branch you release from
+# 1. всё, что уходит в релиз, закоммичено и запушено
 git push origin HEAD
 
-# 2. tag that exact commit (annotated tags keep the message in the release history)
-git tag -a v1 -m "Chisel v1"
+# 2. описание релиза (обязательно: без файла workflow сгенерирует своё)
+python3 tools/release_notes.py --tag v3 > .changelogs/v3.md
+$EDITOR .changelogs/v3.md
+git add .changelogs/v3.md && git commit -m "docs: add release notes for v3" && git push origin HEAD
 
-# 3. push the tag — this triggers .github/workflows/release-tags.yml
-git push origin v1
+# 3. тег на этот же коммит и пуш тега — запускается .github/workflows/release-tags.yml
+git tag -a v3 -m "Chisel v3"
+git push origin v3
 ```
 
-The tag push starts `Release tagged build`, which calls the reusable
-[GTNH workflow](https://github.com/GTNewHorizons/GTNH-Actions-Workflows/blob/master/.github/workflows/release-tags.yml)
-and does the following:
+Дальше workflow `Release tagged build` вызывает переиспользуемый
+[GTNH-воркфлоу](https://github.com/GTNewHorizons/GTNH-Actions-Workflows/blob/master/.github/workflows/release-tags.yml)
+и делает следующее:
 
-1. `./gradlew setupCIWorkspace` + `./gradlew assemble` on the CI runner (JDK 8/17/21/25, Gradle build cache);
-2. creates (or replaces) the GitHub Release for the tag, with auto-generated notes and `build/libs/*.jar` attached;
-3. optionally publishes to the GTNH Maven, Modrinth and CurseForge — each of these steps is skipped silently unless
-   the matching repository secrets are present (`MAVEN_USER`/`MAVEN_PASSWORD`, `MODRINTH_TOKEN`,
-   `CURSEFORGE_TOKEN`) and the project ids are filled in `gradle.properties`
-   (`modrinthProjectId`, `curseForgeProjectId` — currently empty, so only the GitHub Release is produced).
+1. `./gradlew setupCIWorkspace` + `./gradlew assemble` на раннере (JDK 8/17/21/25, кэш Gradle);
+2. создаёт (или пересоздаёт) GitHub Release по тегу, прикладывает `build/libs/*.jar`;
+3. опционально публикует в GTNH Maven, Modrinth и CurseForge — каждый шаг тихо пропускается, если нет
+   соответствующих секретов (`MAVEN_USER`/`MAVEN_PASSWORD`, `MODRINTH_TOKEN`, `CURSEFORGE_TOKEN`) и не заполнены
+   `modrinthProjectId`/`curseForgeProjectId` в `gradle.properties` (сейчас пустые, поэтому получается только
+   GitHub Release).
 
-Watch the run:
+После прогона проверьте и поправьте заголовок релиза (workflow ставит вместо него имя тега):
 
 ```bash
+gh release edit v3 --title "Chisel - v3"
+gh release view v3
 gh run list --workflow "Release tagged build"
-gh run watch
-gh release view v1
 ```
 
-## Re-releasing the same version
+## Формат описания релиза
 
-Delete the tag locally and remotely, then tag again — the workflow removes the existing GitHub Release for that tag
-before creating it:
+Описания оформляются в том же стиле, что и релизы [Biomes O' Plenty](https://github.com/Max-Haswell/Biomes-O-Plenty/releases):
+
+```markdown
+## Внесённые изменения
+
+| # | Описание изменений | Коммит |
+| --- | --- | --- |
+| 1 | **Короткий заголовок.** Что было не так, почему, что сделано. | [abc1234](https://github.com/Max-Haswell/Chisel/commit/abc1234…) |
+
+## Установка
+
+1. Скачайте `chisel-v3.jar` (раздел Assets ниже).
+2. Поместите его в папку `mods/` профиля Minecraft 1.7.10 (Forge 10.13.4.1614 или новее, Java 8).
+3. Убедитесь, что в `mods/` лежит только один файл мода: `-api`, `-dev`, `-dev-preshadow` и `-sources` — это
+   вспомогательные артефакты для разработки, а не для игры.
+
+* * *
+
+Полный список коммитов: [v2...v3](https://github.com/Max-Haswell/Chisel/compare/v2...v3)
+```
+
+`tools/release_notes.py` собирает черновик такого описания из коммитов между предыдущим тегом и текущим: по одной
+строке на каждое логическое изменение, с жирным заголовком, ссылкой на коммит, блоком «Установка» и футером со
+сравнением тегов. Текст коммитов черновой — формулировки правятся руками. Полезные флаги:
 
 ```bash
-gh release delete v1 --yes
-git push origin :refs/tags/v1
-git tag -d v1
-# ... fix, commit, push ...
-git tag -a v1 -m "Chisel v1" && git push origin v1
+python3 tools/release_notes.py --tag v3                 # черновик для v3
+python3 tools/release_notes.py --tag v3 --previous v2   # явно указать предыдущий тег
+python3 tools/release_notes.py --tag v3 --all           # не выкидывать docs-коммиты
+python3 tools/release_notes.py --tag v3 --repo owner/name
 ```
 
-## Custom release notes
+Если файла `.changelogs/<тег>.md` нет, переиспользуемый workflow попросит GitHub сгенерировать заметки сам — они
+получатся в произвольном виде, без таблицы и блока установки.
 
-The reusable workflow uses `.changelogs/<tag>.md` as the release body when that file exists, otherwise it asks GitHub
-to generate notes from the commits since the previous tag. For a hand-written changelog, add
-`.changelogs/v1.md` before pushing the tag.
+## Перерелиз той же версии
+
+Удалить тег локально и на сервере — workflow сам удалит существующий GitHub Release перед созданием нового:
+
+```bash
+gh release delete v3 --yes
+git push origin :refs/tags/v3
+git tag -d v3
+# ... правки, коммит, пуш ...
+git tag -a v3 -m "Chisel v3" && git push origin v3
+```
