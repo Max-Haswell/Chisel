@@ -1,0 +1,24 @@
+name: Release notes format
+
+# Every release must use the house style described in RELEASING.md ("Правило оформления релизов").
+# The release body comes from .changelogs/<tag>.md, so a malformed or missing file is caught here,
+# on the same tag push that starts "Release tagged build".
+
+on:
+  push:
+    tags: ['*']
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout mod repo
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Check the release notes file
+        run: python3 tools/release_notes.py --check ".changelogs/${GITHUB_REF_NAME}.md" --tag "${GITHUB_REF_NAME}"
