@@ -9,3 +9,53 @@ processResources {
     exclude '**/*.psd'
     exclude '**/*.pdn'
 }
+
+// The internal version of the mod is "<release>.0.0": the release tagged v1 reports 1.0.0, v3 reports 3.0.0.
+// project.version itself must stay the tag, otherwise the artifacts stop being named Chisel-vN.jar.
+// Non-release builds (branch builds, dirty trees) keep the detailed version the plugin computed.
+def internalModVersion = {
+    def version = project.version.toString()
+    def matcher = version =~ /^v?(\d+)$/
+    matcher.matches() ? "${matcher.group(1)}.0.0" : version
+}
+
+// Tags.VERSION (the version in the @Mod annotation) is injected lazily from this extra property,
+// so overriding it here is enough for FML to report the internal version.
+ext.modVersion = internalModVersion()
+logger.lifecycle("Chisel: tag {}, internal mod version {}", project.version, ext.modVersion)
+
+// mcmod.info is expanded either in processResources (when it has custom rules, which it does above) or in the
+// dedicated processMcmodInfo task, so the version is pinned in whichever of the two produced the file.
+tasks.matching { it.name == 'processResources' || it.name == 'processMcmodInfo' }.configureEach { task ->
+    task.doLast {
+        def info = new File(task.destinationDir, 'mcmod.info')
+        if (!info.exists()) {
+            return
+        }
+        def text = info.getText('UTF-8')
+        def pinned = text.replaceAll(/"version"\s*:\s*"[^"]*"/) { "\"version\": \"${internalModVersion()}\"" }
+        if (pinned != text) {
+            info.setText(pinned, 'UTF-8')
+        }
+    }
+}
+
+// Fails the build instead of shipping a jar that still reports the git tag.
+tasks.register('verifyInternalModVersion') {
+    group = 'verification'
+    description = 'Checks that mcmod.info and the generated version tokens carry the internal mod version'
+    dependsOn 'processResources'
+    dependsOn tasks.matching { it.name == 'injectTags' }
+    doLast {
+        def expected = internalModVersion()
+        def info = file("$buildDir/resources/main/mcmod.info")
+        if (info.exists() && !info.getText('UTF-8').contains("\"version\": \"${expected}\"")) {
+            throw new GradleException("mcmod.info reports a version other than ${expected}: $info")
+        }
+        def tags = fileTree(buildDir) { include '**/team/chisel/Tags.java' }.files
+        if (!tags.isEmpty() && !tags.any { it.getText('UTF-8').contains("\"${expected}\"") }) {
+            throw new GradleException("Tags.java reports a version other than ${expected}: $tags")
+        }
+    }
+}
+tasks.named('jar') { dependsOn 'verifyInternalModVersion' }
