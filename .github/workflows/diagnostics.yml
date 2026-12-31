@@ -62,7 +62,10 @@ jobs:
                   lines = open(path, encoding="utf-8", errors="replace").read().splitlines()
               except OSError:
                   return ["<no %s>" % path]
-              hits = [l for l in lines if re.search(r"Chisel: git tag|What went wrong|FAILURE|Caused by|Execution failed|> Task .*FAILED|error:|mcmod\.info|Tags\.java", l)]
+              for index, line in enumerate(lines):
+                  if "What went wrong" in line:
+                      return lines[index:index + limit]
+              hits = [l for l in lines if re.search(r"Chisel: git tag|FAILURE|Caused by|Execution failed|> Task .*FAILED|error:", l)]
               return hits[-limit:] or lines[-limit:]
 
           publish("notice", "assemble exit: %s" % os.environ.get("assemble-exit", "unknown"))
