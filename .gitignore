@@ -29,3 +29,4 @@ src/main/resources/mixins.*.json
 *.bat
 layout.json
 .DS_Store
+__pycache__/
