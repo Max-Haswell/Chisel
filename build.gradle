@@ -13,9 +13,15 @@ def internalModVersion = {
     matcher.matches() ? "${matcher.group(1)}.0.0" : raw
 }
 
+// Everything the task actions need is resolved here: the configuration cache does not allow a task action to
+// reach back into the project.
+def pinnedModVersion = internalModVersion()
+def mcmodInfo = layout.buildDirectory.file('resources/main/mcmod.info')
+def tagsJava = layout.buildDirectory.file('generated/sources/injectTags/team/chisel/Tags.java')
+
 // Tags.VERSION, i.e. the version in the @Mod annotation, is injected lazily from this extra property,
 // so overriding it here is what FML reports as the internal version.
-ext.modVersion = internalModVersion()
+ext.modVersion = pinnedModVersion
 
 // The image sources are only useful for contributors, they must not end up inside the built jar
 processResources {
@@ -23,23 +29,23 @@ processResources {
     exclude '**/*.pdn'
 }
 
-// mcmod.info is expanded by the GTNH plugin with project.version, i.e. with the git tag, so the version is
+// mcmod.info is expanded by the GTNH plugin from project.version, i.e. from the git tag, so the version is
 // rewritten once the resources are in place.
 tasks.named('processResources') {
     doLast {
-        def info = file("${buildDir}/resources/main/mcmod.info")
+        def info = mcmodInfo.get().asFile
         if (!info.exists()) {
             return
         }
         def text = info.getText('UTF-8')
-        def pinned = text.replaceAll(/"version"\s*:\s*"[^"]*"/) { "\"version\": \"${internalModVersion()}\"" }
+        def pinned = text.replaceAll(/"version"\s*:\s*"[^"]*"/) { "\\"version\\": \\"${pinnedModVersion}\\"" }
         if (pinned != text) {
             info.setText(pinned, 'UTF-8')
         }
     }
 }
 
-logger.lifecycle("Chisel: git tag ${project.version}, internal mod version ${ext.modVersion}")
+logger.lifecycle("Chisel: git tag ${project.version}, internal mod version ${pinnedModVersion}")
 
 // Fails the build instead of shipping a jar that still reports the git tag.
 tasks.register('verifyInternalModVersion') {
@@ -47,21 +53,20 @@ tasks.register('verifyInternalModVersion') {
     description = 'Checks that mcmod.info and the generated version tokens carry the internal mod version'
     dependsOn 'classes'
     doLast {
-        def expected = internalModVersion()
-        def info = file("${buildDir}/resources/main/mcmod.info")
+        def info = mcmodInfo.get().asFile
         if (info.exists()) {
             def found = (info.getText('UTF-8') =~ /"version"\s*:\s*"([^"]*)"/)
             def reported = found.find() ? found.group(1) : '<none>'
-            if (reported != expected) {
-                throw new GradleException("mcmod.info reports ${reported} instead of ${expected} (${info})")
+            if (reported != pinnedModVersion) {
+                throw new GradleException("mcmod.info reports ${reported} instead of ${pinnedModVersion}")
             }
         }
-        def tags = fileTree(buildDir) { include '**/team/chisel/Tags.java' }.files
-        tags.each { file ->
-            def found = (file.getText('UTF-8') =~ /VERSION\s*=\s*"([^"]*)"/)
+        def tags = tagsJava.get().asFile
+        if (tags.exists()) {
+            def found = (tags.getText('UTF-8') =~ /VERSION\s*=\s*"([^"]*)"/)
             def reported = found.find() ? found.group(1) : '<none>'
-            if (reported != expected) {
-                throw new GradleException("Tags.java reports ${reported} instead of ${expected} (${file})")
+            if (reported != pinnedModVersion) {
+                throw new GradleException("Tags.java reports ${reported} instead of ${pinnedModVersion}")
             }
         }
     }
