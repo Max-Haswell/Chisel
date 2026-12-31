@@ -57,6 +57,9 @@ gh run list --workflow "Release tagged build"
 Заголовок и тело должны выглядеть так:
 
 * **Заголовок релиза:** `Chisel - vN` (не пустой, не голый тег).
+* **Имя файла** — с заглавной буквы: `Chisel-vN.jar` (рядом `Chisel-vN-dev.jar`, `-dev-preshadow`, `-sources`,
+  `-api`). Это задаётся в `gradle.properties` через `customArchiveBaseName = Chisel`; без него GTNH-конвенция берёт
+  `modId` (`chisel`) и файл получается со строчной.
 * **Тело** — ровно эта структура, порядок и уровни заголовков не меняются:
 
 ```markdown

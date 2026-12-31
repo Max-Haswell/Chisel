@@ -40,7 +40,7 @@ import re
 import subprocess
 import sys
 
-JAR_PREFIX = "chisel"
+JAR_PREFIX = "Chisel"
 
 CHANGES_TITLE = "### Внесённые изменения"
 INSTALL_TITLE = "### Установка"
@@ -208,7 +208,8 @@ def check(path, tag, jar_prefix):
             problems.append("в разделе установки нет пункта %r" % marker.strip())
 
     jar = "%s-%s.jar" % (jar_prefix, tag) if tag else None
-    if jar and jar not in body:
+    # Case insensitive: releases before the archive base name was capitalized used "chisel-vN.jar"
+    if jar and jar.lower() not in body.lower():
         problems.append("в разделе установки не упомянут артефакт %r" % jar)
 
     footers = [line for line in lines[index:] if line.startswith(FOOTER_PREFIX)]
