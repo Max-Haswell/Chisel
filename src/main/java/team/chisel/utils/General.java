@@ -136,7 +136,7 @@ public class General {
     private static final String CONTINUOUS_CRAFTING_KEY = "continuousCrafting";
 
     public static boolean isContinuousCrafting(ItemStack chisel) {
-        return chisel.hasTagCompound() && chisel.getTagCompound()
+        return chisel != null && chisel.hasTagCompound() && chisel.getTagCompound()
             .getBoolean(CONTINUOUS_CRAFTING_KEY);
     }
 

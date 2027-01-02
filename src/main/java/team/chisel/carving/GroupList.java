@@ -41,8 +41,10 @@ public class GroupList implements Set<ICarvingGroup> {
         public int hashCode() {
             // Deliberately ignores the metadata: two variations of the same block are considered equal when either
             // their block meta or their item meta matches, so the hash must not depend on the meta either.
-            return v.getBlock()
-                .hashCode();
+            // A variation without a block cannot be hashed by block, but it must not throw either - fall back to the
+            // wrapper's identity hash so the entry stays reachable through the wrapper itself.
+            Block block = v.getBlock();
+            return block == null ? System.identityHashCode(this) : block.hashCode();
         }
     }
 
@@ -148,7 +150,10 @@ public class GroupList implements Set<ICarvingGroup> {
             return false;
         }
         for (ICarvingVariation v : group.getVariations()) {
-            ICarvingGroup g = lookup.get(v);
+            // The wrapper has to be used for the lookup as well: the hash of this map is the wrapper's hash (based on
+            // the block), so a raw variation - whose hashCode is its own identity hash - never matches an entry. That
+            // made this check a no-op and let a later group silently steal blocks from an earlier one.
+            ICarvingGroup g = lookup.get(new VariationWrapper(v));
             if (g == null) {
                 lookup.put(new VariationWrapper(v), group);
             }

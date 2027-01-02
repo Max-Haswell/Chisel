@@ -141,7 +141,7 @@ public class InventoryChiselSelection implements IInventory {
 
         if (Block.getBlockFromItem(item) == null) return;
 
-        if (chisel == null || chisel.getItem() == null) return;
+        if (chisel == null || !(chisel.getItem() instanceof IChiselItem)) return;
 
         if (!((IChiselItem) chisel.getItem())
             .canChisel(container.playerInventory.player.worldObj, chisel, General.getVariation(chiseledItem))) return;
@@ -197,11 +197,17 @@ public class InventoryChiselSelection implements IInventory {
 
     @Override
     public boolean isItemValidForSlot(int i, ItemStack stack) {
+        // Slots are queried with a null stack by automation and by the container itself, and the very first check used
+        // to dereference it
+        if (stack == null) {
+            return false;
+        }
+
         // Really didn't think people would chisel a shovel
         if (stack.getItem() instanceof ItemTool) {
             return false;
         }
 
-        return !(stack != null && (stack.getItem() instanceof ItemChisel)) && i == normalSlots;
+        return !(stack.getItem() instanceof ItemChisel) && i == normalSlots;
     }
 }

@@ -99,7 +99,7 @@ public class ContainerChisel extends Container {
     }
 
     void refillInput(ItemStack material) {
-        if (finished || chisel.stackSize <= 0
+        if (finished || material == null || chisel == null || chisel.stackSize <= 0
             || playerInventory.getCurrentItem() != chisel
             || inventory.getStackInSpecialSlot() != null
             || !General.isContinuousCrafting(chisel)) return;

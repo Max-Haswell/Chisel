@@ -86,6 +86,12 @@ public final class ChiselController {
         IChiselItem chisel = (IChiselItem) held.getItem();
 
         if (event.action == PlayerInteractEvent.Action.LEFT_CLICK_BLOCK) {
+            // The face of an interact event is only a valid side for block actions; other mods fire this event with
+            // -1, which used to index (and crash on) ForgeDirection.VALID_DIRECTIONS
+            if (event.face < 0 || event.face >= ForgeDirection.VALID_DIRECTIONS.length) {
+                return;
+            }
+
             boolean shifting = event.entityPlayer.isSneaking();
             int x = event.x, y = event.y, z = event.z;
             Block block = event.world.getBlock(x, y, z);

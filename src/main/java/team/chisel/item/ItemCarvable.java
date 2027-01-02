@@ -50,7 +50,12 @@ public class ItemCarvable extends ItemBlock {
         IVariationInfo var = carvable.getManager(stack.getItemDamage());
         if (var == null) return;
 
-        lines.add(var.getDescription());
+        // A variation registered without a description would put a null line into the tooltip, which crashes the
+        // tooltip renderer
+        String description = var.getDescription();
+        if (description != null && !description.isEmpty()) {
+            lines.add(description);
+        }
 
         if (!Configurations.canMobsSpawnOnTheChiselBlocks)
             lines.add(StatCollector.translateToLocal("item.chisel.nomobspawnsonthisblock.desc"));

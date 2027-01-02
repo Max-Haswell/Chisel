@@ -209,6 +209,11 @@ public class CTM {
      */
     public boolean isConnected(IBlockAccess world, int x, int y, int z, int side, int fromX, int fromY, int fromZ,
         Block block, int meta) {
+        // This is a public API entry point, callers do pass -1 or a ForgeDirection ordinal for "no side"
+        if (side < 0 || side >= ForgeDirection.VALID_DIRECTIONS.length) {
+            return false;
+        }
+
         ForgeDirection dir = ForgeDirection.VALID_DIRECTIONS[side];
         return isConnected(world, x, y, z, dir, fromX, fromY, fromZ, block, meta);
     }

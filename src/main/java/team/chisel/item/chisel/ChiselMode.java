@@ -98,6 +98,13 @@ public enum ChiselMode implements IChiselMode {
      */
     private static void setVariation(EntityPlayer player, World world, int x, int y, int z, Block origBlock,
         int origMeta, ICarvingVariation v) {
+        // The left click path runs through a PlayerInteractEvent, which is not bound to the server side. Block edits,
+        // statistics and the sound packet all have to happen on the server only - and the sound packet used to be
+        // cast to EntityPlayerMP unconditionally, which crashed for any client side invocation.
+        if (world == null || world.isRemote || player == null) {
+            return;
+        }
+
         Block block = world.getBlock(x, y, z);
         int meta = world.getBlockMetadata(x, y, z);
         ItemStack held = player.getCurrentEquippedItem();
@@ -130,7 +137,11 @@ public enum ChiselMode implements IChiselMode {
                     breakChisel = true;
                 }
             }
-            PacketHandler.INSTANCE.sendTo(new MessageChiselSound(x, y, z, v, breakChisel), (EntityPlayerMP) player);
+            if (player instanceof EntityPlayerMP) {
+                PacketHandler.INSTANCE.sendTo(
+                    new MessageChiselSound(x, y, z, v, breakChisel),
+                    (EntityPlayerMP) player);
+            }
         }
     }
 

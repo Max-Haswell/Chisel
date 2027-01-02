@@ -5,7 +5,9 @@ import java.awt.Rectangle;
 import java.util.ArrayList;
 import java.util.List;
 
+import net.minecraft.block.Block;
 import net.minecraft.client.gui.inventory.GuiContainer;
+import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.StatCollector;
 import net.minecraftforge.oredict.OreDictionary;
@@ -118,7 +120,7 @@ public class RecipeHandlerChisel extends TemplateRecipeHandler {
 
     @Override
     public void loadCraftingRecipes(String outputId, Object... results) {
-        if (outputId.equals("chisel2.chisel")) {
+        if ("chisel2.chisel".equals(outputId)) {
             for (String name : Carving.chisel.getSortedGroupNames()) {
                 ICarvingGroup g = Carving.chisel.getGroup(name);
                 if (!g.getVariations()
@@ -179,11 +181,23 @@ public class RecipeHandlerChisel extends TemplateRecipeHandler {
     private static List<ItemStack> getVariationStacks(ICarvingGroup g) {
         List<ItemStack> stacks = new ArrayList<ItemStack>();
         for (ICarvingVariation v : g.getVariations()) {
+            // A variation without a block (registered by another mod, possibly unregistered again) has no item
+            // stack. It used to end up as a null entry, which crashed the NEI comparisons below.
+            Block block = v.getBlock();
+            if (block == null || Item.getItemFromBlock(block) == null) {
+                continue;
+            }
+
             stacks.add(CarvingUtils.getStack(v));
         }
+
         String oreName = g.getOreName();
         if (oreName != null) {
             check: for (ItemStack ore : OreDictionary.getOres(oreName)) {
+                if (ore == null || ore.getItem() == null) {
+                    continue;
+                }
+
                 for (ItemStack stack : stacks) {
                     if (NEIServerUtils.areStacksSameTypeCrafting(stack, ore)) {
                         continue check;

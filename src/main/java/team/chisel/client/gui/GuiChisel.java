@@ -101,8 +101,14 @@ public class GuiChisel extends GuiContainer {
     @Override
     public void updateScreen() {
         super.updateScreen();
+
+        // The container is bound to one specific chisel. Checking "does the player hold any chisel at all" kept the
+        // gui of the first chisel open after another one (of a different type or damage) was selected, and every click
+        // then chiselled with, and damaged, the item the container does not belong to.
         final ItemStack held = player.getCurrentEquippedItem();
-        if (held == null || !(held.getItem() instanceof IChiselItem)) {
+        if (held == null || container.chisel == null
+            || held.getItem() != container.chisel.getItem()
+            || held.getItemDamage() != container.chisel.getItemDamage()) {
             mc.displayGuiScreen(null);
         }
     }
