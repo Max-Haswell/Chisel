@@ -27,6 +27,9 @@ ext.modVersion = pinnedModVersion
 processResources {
     exclude '**/*.psd'
     exclude '**/*.pdn'
+    // mcmod.info is filtered through the template engine, which decodes with the platform charset unless it is
+    // pinned. The description is Russian, so without this the text turns into question marks on a C locale build.
+    filteringCharset = 'UTF-8'
 }
 
 // mcmod.info is expanded by the GTNH plugin from project.version, i.e. from the git tag, so the version is
@@ -42,6 +45,12 @@ tasks.named('processResources') {
         def pinned = text.replaceAll('"version"\\s*:\\s*"[^"]*"', replacement)
         if (pinned != text) {
             info.setText(pinned, 'UTF-8')
+        }
+
+        // #U+041C: the description in mcmod.info is Russian. If the resource copy decoded the template with the wrong
+        // charset the mojibake ships silently in the jar, so fail the build instead.
+        if (!pinned.contains('\u041C')) {
+            throw new GradleException('mcmod.info lost its Cyrillic description during resource processing')
         }
     }
 }
