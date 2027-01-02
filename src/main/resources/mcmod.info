@@ -2,13 +2,13 @@
 {
   "modid": "${modId}",
   "name": "${modName}",
-  "description": "A mod that adds in many fancy blocks for decoration, which are crafted utilising the Chisel.",
+  "description": "Мод добавляет множество декоративных блоков, которые вырезаются стамеской. Это форк Chisel для Minecraft 1.7.10: полная русская локализация, исправленные ошибки и совместимость со сборкой GTNH.",
   "version": "${modVersion}",
   "mcversion": "${minecraftVersion}",
-  "url": "http://www.minecraftforum.net/forums/thread/1294901",
+  "url": "https://github.com/Max-Haswell/Chisel",
   "updateUrl": "",
-  "authorList": [ "tterrag", "Drullkus", "minecreatr" ],
-  "credits": "AUTOMATIC_MAIDEN for the original mod,\nasie for porting to 1.7.2,\nand Pokenfenn/Cricket for continuing it in 1.7.\nThis mod uses textures from the Painterly Pack: http://painterlypack.net/.",
+  "authorList": [ "Max_Haswell", "tterrag", "Drullkus", "minecreatr" ],
+  "credits": "Авторы оригинала:\nAUTOMATIC_MAIDEN — оригинальный мод Chisel;\nasie — порт на 1.7.2;\nPokenfenn (Cricket) — продолжение мода в 1.7;\ntterrag, Drullkus, minecreatr — версия 1.7.10, от которой сделан этот форк.\n\nТекстуры из Painterly Pack: http://painterlypack.net/.",
   "logoFile": "/banner.jpg",
   "screenshots": [],
   "dependencies": []
