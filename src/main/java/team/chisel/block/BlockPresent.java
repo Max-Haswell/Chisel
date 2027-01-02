@@ -75,14 +75,25 @@ public class BlockPresent extends Block implements ICarvable {
     @Override
     public void onBlockPlacedBy(World world, int x, int y, int z, EntityLivingBase player, ItemStack stack) {
         super.onBlockPlacedBy(world, x, y, z, player, stack);
-        int heading = MathHelper.floor_double(player.rotationYaw * 4.0F / 360.0F + 0.5D) & 3;
-        TileEntityPresent te = (TileEntityPresent) world.getTileEntity(x, y, z);
-        world.setBlockMetadataWithNotify(x, y, z, stack.getItemDamage(), 3);
+        int heading = player == null ? 0 : (MathHelper.floor_double(player.rotationYaw * 4.0F / 360.0F + 0.5D) & 3);
+        int meta = stack == null ? world.getBlockMetadata(x, y, z) : stack.getItemDamage();
+        world.setBlockMetadataWithNotify(x, y, z, meta, 3);
+
+        // A present can also be placed without an item stack (world generation, /setblock, other mods), which leaves
+        // us without a tile entity to talk to
+        TileEntity tile = world.getTileEntity(x, y, z);
+        if (!(tile instanceof TileEntityPresent)) {
+            return;
+        }
+
+        TileEntityPresent te = (TileEntityPresent) tile;
         te.setRotation(heading);
         te.findConnections();
         if (te.isConnected()) {
             TileEntityPresent other = te.getConnection();
-            other.setRotation(heading);
+            if (other != null) {
+                other.setRotation(heading);
+            }
         }
         world.markBlockForUpdate(x, y, z);
     }
@@ -90,9 +101,10 @@ public class BlockPresent extends Block implements ICarvable {
     @Override
     public void breakBlock(World world, int x, int y, int z, Block present, int meta) {
 
-        TileEntityPresent tileEntityPresent = (TileEntityPresent) world.getTileEntity(x, y, z);
+        TileEntity tile = world.getTileEntity(x, y, z);
 
-        if (tileEntityPresent != null) {
+        if (tile instanceof TileEntityPresent) {
+            TileEntityPresent tileEntityPresent = (TileEntityPresent) tile;
             for (int c = 0; c < tileEntityPresent.getTrueSizeInventory(); c++) {
                 ItemStack itemStack = tileEntityPresent.getTrueStackInSlot(c);
 

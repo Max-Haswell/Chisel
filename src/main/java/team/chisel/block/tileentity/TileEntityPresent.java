@@ -46,9 +46,15 @@ public class TileEntityPresent extends TileEntity implements IInventory, IDouble
     }
 
     private boolean connectTo(TileEntityPresent present, ForgeDirection dir) {
+        int dx = present.xCoord - xCoord;
+        int dy = present.yCoord - yCoord;
+        int dz = present.zCoord - zCoord;
+
         if (present.getBlockMetadata() == getBlockMetadata() && !present.isConnected()
             && (present.cachedDir == null || present.cachedDir == dir.getOpposite())
-            && Math.abs(present.xCoord - xCoord + present.yCoord - yCoord + present.zCoord - zCoord) == 1) {
+            // Exactly one axis apart. Summing the deltas (as this used to) also accepted diagonals, where two of them
+            // cancel each other out.
+            && Math.abs(dx) + Math.abs(dy) + Math.abs(dz) == 1) {
             connection = present;
             connection.connection = this;
             connection.cachedDir = dir.getOpposite();
@@ -229,10 +235,22 @@ public class TileEntityPresent extends TileEntity implements IInventory, IDouble
         }
     }
 
+    /**
+     * Maps a gui slot index onto the slot of the inventory array that backs it.
+     *
+     * @return The backing slot, or {@code -1} if the index is outside of the inventory. The latter happens when a
+     *         double present loses one half while a gui is still open: the size shrinks from 54 to 27 and the upper
+     *         indices have to be rejected instead of being wrapped onto the lower half, which would alias two gui
+     *         slots onto the same items (and duplicate whatever is moved between them).
+     */
     private int getAdjustedSlot(int slot) {
-        slot %= getSizeInventory();
+        int size = getSizeInventory();
+        if (slot < 0 || slot >= size) {
+            return -1;
+        }
+
         if (isConnected() && !isParent) {
-            slot = (slot + getTrueSizeInventory()) % getSizeInventory();
+            slot = (slot + getTrueSizeInventory()) % size;
         }
         return slot;
     }
@@ -272,6 +290,10 @@ public class TileEntityPresent extends TileEntity implements IInventory, IDouble
     @Override
     public ItemStack getStackInSlot(int slot) {
         slot = getAdjustedSlot(slot);
+        if (slot < 0) {
+            return null;
+        }
+
         if (slot >= getTrueSizeInventory()) {
             return isConnected() ? connection.inventory[slot % getTrueSizeInventory()] : null;
         } else {
@@ -282,6 +304,10 @@ public class TileEntityPresent extends TileEntity implements IInventory, IDouble
     @Override
     public ItemStack decrStackSize(int slot, int amount) {
         slot = getAdjustedSlot(slot);
+        if (slot < 0 || amount <= 0) {
+            return null;
+        }
+
         ItemStack[] inv = inventory;
         if (isConnected() && slot >= getTrueSizeInventory()) {
             inv = connection.inventory;
@@ -314,12 +340,25 @@ public class TileEntityPresent extends TileEntity implements IInventory, IDouble
 
     @Override
     public ItemStack getStackInSlotOnClosing(int slot) {
-        return getStackInSlot(slot);
+        // The contract of this method is "take the stack and leave the slot empty", returning the live stack without
+        // clearing it hands out a second reference to the same items
+        int adjusted = getAdjustedSlot(slot);
+        if (adjusted < 0) {
+            return null;
+        }
+
+        ItemStack stack = getStackInSlot(slot);
+        setInventorySlotContents(slot, null);
+        return stack;
     }
 
     @Override
     public void setInventorySlotContents(int slot, ItemStack stack) {
         slot = getAdjustedSlot(slot);
+        if (slot < 0) {
+            return;
+        }
+
         if (slot < getTrueSizeInventory()) {
             inventory[slot] = stack;
         } else if (isConnected()) {
@@ -344,8 +383,9 @@ public class TileEntityPresent extends TileEntity implements IInventory, IDouble
     }
 
     @Override
-    public boolean isUseableByPlayer(EntityPlayer p_70300_1_) {
-        return true;
+    public boolean isUseableByPlayer(EntityPlayer player) {
+        return player != null && worldObj != null
+            && player.getDistanceSq(xCoord + 0.5D, yCoord + 0.5D, zCoord + 0.5D) <= 64.0D;
     }
 
     @Override

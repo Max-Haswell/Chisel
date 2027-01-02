@@ -5,6 +5,7 @@ import net.minecraft.inventory.Container;
 import net.minecraft.inventory.IInventory;
 import net.minecraft.inventory.Slot;
 import net.minecraft.item.ItemStack;
+import net.minecraft.world.World;
 
 import team.chisel.block.tileentity.TileEntityPresent;
 
@@ -76,11 +77,24 @@ public class ContainerPresent extends Container {
 
     @Override
     public void detectAndSendChanges() {
-        TileEntityPresent te = (TileEntityPresent) lower;
-        if (te != null && te.hasWorldObj() && !te.getWorldObj().isRemote) {
-            if (te.getWorldObj()
-                .getTileEntity(te.xCoord, te.yCoord, te.zCoord) != te) isContainerValid = false;
+        if (!(lower instanceof TileEntityPresent)) {
+            isContainerValid = false;
+        } else {
+            TileEntityPresent te = (TileEntityPresent) lower;
+            World world = te.getWorldObj();
+
+            if (world != null && !world.isRemote) {
+                // Either the present is gone (broken while the gui was open, the old check skipped exactly that case
+                // because an invalidated tile entity has no world any more) or it turned into another tile entity.
+                // A double present that got split in the meantime also has to close the gui: its slot count no longer
+                // matches the one the slots were built for.
+                if (world.getTileEntity(te.xCoord, te.yCoord, te.zCoord) != te
+                    || te.getSizeInventory() != rows * 9) {
+                    isContainerValid = false;
+                }
+            }
         }
+
         super.detectAndSendChanges();
     }
 

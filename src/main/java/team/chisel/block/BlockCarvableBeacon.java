@@ -46,10 +46,10 @@ public class BlockCarvableBeacon extends BlockBeacon implements ICarvable {
         if (world.isRemote) {
             return true;
         } else {
-            TileEntityCarvableBeacon tileentitybeacon = (TileEntityCarvableBeacon) world.getTileEntity(x, y, z);
+            TileEntity tile = world.getTileEntity(x, y, z);
 
-            if (tileentitybeacon != null) {
-                player.func_146104_a(tileentitybeacon);
+            if (tile instanceof TileEntityCarvableBeacon) {
+                player.func_146104_a((TileEntityCarvableBeacon) tile);
             }
 
             return true;
@@ -83,7 +83,7 @@ public class BlockCarvableBeacon extends BlockBeacon implements ICarvable {
     public void onBlockPlacedBy(World world, int x, int y, int z, EntityLivingBase player, ItemStack stack) {
         super.onBlockPlacedBy(world, x, y, z, player, stack);
 
-        if (stack.hasDisplayName()) {
+        if (stack != null && stack.hasDisplayName()) {
             TileEntity te = world.getTileEntity(x, y, z);
             if (te instanceof TileEntityCarvableBeacon) {
                 ((TileEntityCarvableBeacon) te).func_145999_a(stack.getDisplayName());
