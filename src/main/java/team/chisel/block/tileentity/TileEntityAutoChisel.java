@@ -248,7 +248,19 @@ public class TileEntityAutoChisel extends TileEntity implements ISidedInventory 
     }
 
     private boolean canChisel(ItemStack toMerge) {
-        // if the output slot is empty we can merge without checking
+        ItemStack chisel = inventory[CHISEL];
+
+        if (chisel == null || !(chisel.getItem() instanceof IChiselItem)) {
+            return false;
+        }
+
+        // The chisel gets to veto the recipe even when the output slot is empty. It used to be asked only in the
+        // merging case, so a chisel that rejects a variation still produced it into an empty output.
+        if (!((IChiselItem) chisel.getItem()).canChisel(worldObj, chisel, General.getVariation(getTarget()))) {
+            return false;
+        }
+
+        // if the output slot is empty we can merge without further checking
         if (inventory[OUTPUT] == null) {
             return true;
         }
@@ -263,8 +275,7 @@ public class TileEntityAutoChisel extends TileEntity implements ISidedInventory 
             return false;
         }
 
-        return ((IChiselItem) inventory[CHISEL].getItem())
-            .canChisel(worldObj, inventory[CHISEL], General.getVariation(getTarget()));
+        return true;
     }
 
     private boolean hasChisel() {
@@ -381,7 +392,8 @@ public class TileEntityAutoChisel extends TileEntity implements ISidedInventory 
 
     @Override
     public final boolean isUseableByPlayer(EntityPlayer player) {
-        return true;
+        return player != null && worldObj != null
+            && player.getDistanceSq(xCoord + 0.5D, yCoord + 0.5D, zCoord + 0.5D) <= 64.0D;
     }
 
     @Override

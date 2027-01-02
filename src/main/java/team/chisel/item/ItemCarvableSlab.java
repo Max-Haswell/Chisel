@@ -53,22 +53,30 @@ public class ItemCarvableSlab extends ItemCarvable {
         }
 
         // finally just try to place a normal slab
-        if (metaEquals || at.isReplaceable(world, x, y, z)) {
-            boolean top = hy > 0.5D && dir != ForgeDirection.UP || dir == ForgeDirection.DOWN;
-            Block toPlace = top ? block.top : block.bottom;
-            // if we can replace the clicked block do so
-            if (clicked.isReplaceable(world, x, y, z)) {
-                place(stack, world, x, y, z, toPlace, meta);
-            } else {
-                place(stack, world, x2, y2, z2, toPlace, meta);
-            }
-            return true;
+        // A matching metadata alone is not a free spot: the block in front of the clicked face can be the full block
+        // of this type, and the old condition happily overwrote (i.e. destroyed) it with a slab
+        boolean canReplaceClicked = clicked.isReplaceable(world, x, y, z);
+        if (!canReplaceClicked && !at.isReplaceable(world, x2, y2, z2)) {
+            return false;
         }
-        return false;
+
+        boolean top = hy > 0.5D && dir != ForgeDirection.UP || dir == ForgeDirection.DOWN;
+        Block toPlace = top ? block.top : block.bottom;
+        // if we can replace the clicked block do so
+        if (canReplaceClicked) {
+            place(stack, world, x, y, z, toPlace, meta);
+        } else {
+            place(stack, world, x2, y2, z2, toPlace, meta);
+        }
+        return true;
     }
 
     private void place(ItemStack stack, World world, int x, int y, int z, Block toPlace, int metadata) {
-        world.setBlock(x, y, z, toPlace, metadata, 2);
+        if (!world.setBlock(x, y, z, toPlace, metadata, 2)) {
+            // Nothing was placed, so nothing may be consumed
+            return;
+        }
+
         stack.stackSize -= 1;
         world.playSoundEffect(
             x + 0.5f,

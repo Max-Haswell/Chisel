@@ -74,7 +74,9 @@ public class BlockSnakestone extends Block {
 
         if (rotateHead(world, x, y, z) != -1) return;
 
-        int rot = rotRemap[(MathHelper.floor_double(entity.rotationYaw * 4.0 / 360.0 + 0.5)) & 3];
+        // Blocks can be placed without an entity (world generation, /setblock, other mods calling placeBlockAt)
+        int heading = entity == null ? 0 : MathHelper.floor_double(entity.rotationYaw * 4.0 / 360.0 + 0.5);
+        int rot = rotRemap[heading & 3];
 
         world.setBlockMetadataWithNotify(x, y, z, rot, 3);
     }

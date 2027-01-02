@@ -29,6 +29,12 @@ public class EntityCloudInABottle extends EntityThrowable {
     protected void onImpact(MovingObjectPosition movingobjectposition) {
         if (worldObj.isRemote) return;
 
+        // Only a block hit marks the place the bottle burst. An entity hit reports the position of that entity and a
+        // side of -1, which used to release the cloud around the mob the bottle was thrown at.
+        if (movingobjectposition.typeOfHit != MovingObjectPosition.MovingObjectType.BLOCK) {
+            return;
+        }
+
         int x = movingobjectposition.blockX;
         int y = movingobjectposition.blockY;
         int z = movingobjectposition.blockZ;
@@ -90,8 +96,14 @@ public class EntityCloudInABottle extends EntityThrowable {
                 int z = Z[dir];
 
                 for (int j2 = x; j2 < x + random.nextInt(4) + 1; j2++) {
-                    for (int k2 = y; k2 < y + random.nextInt(1) + 2; k2++) {
+                    // nextInt(1) always returned 0, so this loop always covered two layers
+                    for (int k2 = y; k2 < y + 2; k2++) {
                         for (int l2 = z; l2 < z + random.nextInt(4) + 1; l2++) {
+                            // A bottle can burst right under the build limit, where placing a block is not possible
+                            if (k2 < 0 || k2 > 255) {
+                                continue;
+                            }
+
                             if (world.getBlock(j2, k2, l2)
                                 .isAir(world, j2, k2, l2)
                                 && Math.abs(j2 - x) + Math.abs(k2 - y) + Math.abs(l2 - z) < 4 * 1 + random.nextInt(2)) {

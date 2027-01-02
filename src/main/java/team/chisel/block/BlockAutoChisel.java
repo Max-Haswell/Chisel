@@ -60,7 +60,7 @@ public class BlockAutoChisel extends BlockContainer {
             return;
         }
 
-        TileEntityAutoChisel inventory = (TileEntityAutoChisel) world.getTileEntity(x, y, z);
+        TileEntityAutoChisel inventory = (TileEntityAutoChisel) tileEntity;
 
         for (int c = 0; c < inventory.getSizeInventory(); c++) {
             ItemStack stack = inventory.getStackInSlot(c);

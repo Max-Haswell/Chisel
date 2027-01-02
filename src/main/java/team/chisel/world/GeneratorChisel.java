@@ -45,6 +45,12 @@ public class GeneratorChisel implements IWorldGenerator {
     }
 
     protected void genStandardOre(WorldGenMinable gen, WorldGenInfo info, World world, Random random, int x, int z) {
+        // The ranges come from the config or from another mod's API call. An empty or inverted range made nextInt()
+        // throw and killed world generation for the whole chunk.
+        if (info.maxY <= info.minY) {
+            return;
+        }
+
         for (int l = 0; l < info.amount; ++l) {
             if (random.nextDouble() < info.chance) {
                 int avgX = x + random.nextInt(16);
