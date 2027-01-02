@@ -566,6 +566,7 @@ PHRASES = {
     "Faux Ivory": "Имитация слоновой кости",
     "Bordered": "С окантовкой",
     "Crosswalk": "Пешеходный переход",
+    "Wither Lamp": "Лампа Иссушителя",
     "Gunmetal": "Пушечная бронза",
     "Matterhorn": "Маттерхорн",
     "Solar Sunstone": "Солнечный камень",
